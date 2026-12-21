@@ -50,14 +50,18 @@ func resourceSchema(_ context.Context, _ resource.SchemaRequest) schema.Schema {
 				Computed: true,
 			},
 			"model": schema.StringAttribute{
+				Optional:            true,
 				Computed:            true,
-				Description:         "Currently selected main model, when reported by Hermes.",
-				MarkdownDescription: "Currently selected main model, when reported by Hermes.",
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+				Description:         "Main model of this profile. Set together with model_provider; omit both to leave the model unmanaged.",
+				MarkdownDescription: "Main model of this profile. Set together with `model_provider`; omit both to leave the model unmanaged and report what Hermes has. Hermes validates the pair against its model catalog and may normalize it; take the values from `hermes_model_options`.",
 			},
 			"model_provider": schema.StringAttribute{
+				Optional:            true,
 				Computed:            true,
-				Description:         "Currently selected model provider, when reported by Hermes.",
-				MarkdownDescription: "Currently selected model provider, when reported by Hermes.",
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+				Description:         "Model provider of this profile. Set together with model; omit both to leave the model unmanaged.",
+				MarkdownDescription: "Model provider of this profile. Set together with `model`; omit both to leave the model unmanaged and report what Hermes has.",
 			},
 			"has_env": schema.BoolAttribute{
 				Computed: true,
