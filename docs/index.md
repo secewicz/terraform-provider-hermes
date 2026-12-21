@@ -27,6 +27,8 @@ provider "hermes" {
 
 The provider accepts `HERMES_DASHBOARD_URL`, `HERMES_DASHBOARD_USERNAME`, and `HERMES_DASHBOARD_PASSWORD` environment variables. Prefer environment variables or an external secret manager for machine credentials.
 
+`hermes_team_file` and `hermes_skill_file` write below the Hermes data directory, `/opt/data` in the official container image. If your install keeps its data elsewhere, set `data_dir` or the `HERMES_DATA_DIR` environment variable. Hermes' status API reports its home path only when dashboard authentication is not required, so the provider cannot rely on it and does not guess.
+
 ## Resources
 
 - [`hermes_model_assignment`](resources/model_assignment.md) assigns a main or auxiliary Hermes model.
@@ -84,6 +86,7 @@ it is filesystem-backed and not generic CRUD. See
 
 ### Optional
 
+- `data_dir` (String) Absolute path of the Hermes data directory on the Hermes host. `hermes_team_file` writes below its `team` directory and `hermes_skill_file` below its `skills` directory. Defaults to `HERMES_DATA_DIR`, then `/opt/data`.
 - `endpoint` (String) Hermes dashboard URL. The dashboard API, not the API-server listener, is used for management.
 - `password` (String, Sensitive) Password for Hermes' basic dashboard provider. Prefer `HERMES_DASHBOARD_PASSWORD`.
 - `username` (String) Username for Hermes' optional machine-friendly basic dashboard provider.

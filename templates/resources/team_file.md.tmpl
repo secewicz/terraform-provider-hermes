@@ -18,4 +18,8 @@ The file is written through the dashboard files API. `/opt/data/team` is the
 layout of the Hermes container image. A path that leaves that directory is
 rejected. Destroying the resource deletes the file.
 
+The directory is `team` below the provider's `data_dir` (default `/opt/data`;
+see the provider page). Import with the path below that directory:
+`terraform import hermes_team_file.review_policy policies/code-review.md`.
+
 {{ .SchemaMarkdown | trimspace }}
