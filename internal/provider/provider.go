@@ -12,6 +12,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/provider/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/stevenhansel/terraform-provider-hermes/internal/provider/content"
 	"github.com/stevenhansel/terraform-provider-hermes/internal/provider/cron"
 	"github.com/stevenhansel/terraform-provider-hermes/internal/provider/custom"
 	"github.com/stevenhansel/terraform-provider-hermes/internal/provider/mcp"
@@ -100,6 +101,10 @@ func (p *Provider) Resources(_ context.Context) []func() resource.Resource {
 		skill.NewResource,
 		skillinstallation.NewResource,
 		toolset.NewResource,
+		content.NewSoulResource,
+		content.NewSkillResource,
+		content.NewTeamFileResource,
+		content.NewSkillFileResource,
 	}
 }
 
