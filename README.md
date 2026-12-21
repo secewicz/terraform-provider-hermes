@@ -11,7 +11,10 @@ agent schedules, and `hermes_messaging_platform` for fixed, secret-safe
 channel configuration. `hermes_skill` and `hermes_skill_installation` manage
 existing skill activation and scanned skill-hub installations.
 `hermes_toolset` manages built-in toolset toggles and `hermes_plugin` manages
-explicitly reviewed agent-plugin installations. The read-only `hermes_status`
+explicitly reviewed agent-plugin installations. `hermes_profile_soul`,
+`hermes_custom_skill`, `hermes_skill_file`, and `hermes_team_file` manage the
+text Hermes reads as instructions: a profile's SOUL.md, custom and vendored
+skills, and shared team files. The read-only `hermes_status`
 and `hermes_model_options` data sources expose runtime and model discovery
 state. Dashboard-only plugin discovery remains intentionally outside the
 resource surface. See [`docs/v0.1.0-scope.md`](docs/v0.1.0-scope.md).

@@ -1,11 +1,13 @@
 ---
 page_title: "{{.Name}} {{.Type}} - {{.RenderedProviderName}}"
-subcategory: ""
+subcategory: "Capabilities"
 description: |-
 {{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
 ---
 
 # `hermes_toolset` Resource
+
+Hermes 1.0 lists toolsets under Capabilities.
 
 Manages the enabled state of one built-in Hermes toolset. Toolsets are toggles,
 not independently created remote objects.

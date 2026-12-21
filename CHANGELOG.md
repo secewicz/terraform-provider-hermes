@@ -15,3 +15,6 @@ All notable changes to this provider are documented here.
   `hermes_team_file` resources for SOUL.md, custom skills, vendored skill files,
   and shared team files.
 - Publish under `registry.terraform.io/secewicz/hermes`.
+- Add `timezone`, `grace_minutes`, `catch_up`, and `wrap_response` to
+  `hermes_cron_job` (Hermes 1.0).
+- Add the `hermes_webhook` resource.

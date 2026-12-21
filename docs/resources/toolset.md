@@ -1,11 +1,13 @@
 ---
 page_title: "hermes_toolset Resource - hermes"
-subcategory: ""
+subcategory: "Capabilities"
 description: |-
   Manages the enabled state of one Hermes built-in toolset. Toolsets are not created or deleted; destroy disables the selected capability.
 ---
 
 # `hermes_toolset` Resource
+
+Hermes 1.0 lists toolsets under Capabilities.
 
 Manages the enabled state of one built-in Hermes toolset. Toolsets are toggles,
 not independently created remote objects.

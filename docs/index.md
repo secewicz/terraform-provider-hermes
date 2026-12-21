@@ -39,6 +39,24 @@ The provider accepts `HERMES_DASHBOARD_URL`, `HERMES_DASHBOARD_USERNAME`, and `H
 - [`hermes_skill_installation`](resources/skill_installation.md) manages a scanned skill-hub installation.
 - [`hermes_toolset`](resources/toolset.md) manages a built-in toolset toggle.
 - [`hermes_plugin`](resources/plugin.md) manages an explicitly reviewed agent-plugin installation.
+- [`hermes_profile_soul`](resources/profile_soul.md) manages a profile's SOUL.md.
+- [`hermes_custom_skill`](resources/custom_skill.md) manages the SKILL.md of a custom skill.
+- [`hermes_skill_file`](resources/skill_file.md) manages one file of a vendored skill.
+- [`hermes_team_file`](resources/team_file.md) manages one shared team file.
+- [`hermes_webhook`](resources/webhook.md) manages a webhook subscription.
+
+## Names in Hermes 1.0
+
+Hermes 1.0 renamed several things in its app. Its API kept the earlier names,
+and so do these resources.
+
+| Hermes 1.0 app | API and this provider |
+| --- | --- |
+| Agents | profiles: `hermes_profile`, `hermes_profile_soul` |
+| Routines | cron jobs: `hermes_cron_job` |
+| Connections | MCP servers: `hermes_mcp_server` |
+| Capabilities | skills, toolsets and plugins: `hermes_skill`, `hermes_custom_skill`, `hermes_skill_file`, `hermes_skill_installation`, `hermes_toolset`, `hermes_plugin` |
+| Hermes Market | the skill hub and plugin catalog behind `hermes_skill_installation` and `hermes_plugin` |
 
 ## Data sources
 

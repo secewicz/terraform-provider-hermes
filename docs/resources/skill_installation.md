@@ -1,11 +1,13 @@
 ---
 page_title: "hermes_skill_installation Resource - hermes"
-subcategory: ""
+subcategory: "Capabilities"
 description: |-
   Manages one Hermes skill-hub installation with Hermes' security scan and bounded background-action polling. It never accepts raw skill-file content.
 ---
 
 # `hermes_skill_installation` Resource
+
+Hermes 1.0 lists skills under Capabilities and calls the skill hub Hermes Market.
 
 Manages a skill-hub installation through Hermes' security-scanned background
 action API.

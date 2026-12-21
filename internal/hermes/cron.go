@@ -29,6 +29,10 @@ type CronJob struct {
 	EnabledToolsets []string        `json:"enabled_toolsets"`
 	Workdir         *string         `json:"workdir"`
 	NoAgent         bool            `json:"no_agent"`
+	Timezone        *string         `json:"timezone"`
+	GraceMinutes    *int64          `json:"grace_minutes"`
+	CatchUp         *bool           `json:"catch_up"`
+	WrapResponse    *bool           `json:"wrap_response"`
 	Paused          bool            `json:"paused"`
 	Enabled         bool            `json:"enabled"`
 	State           string          `json:"state"`
@@ -88,6 +92,10 @@ type CronJobRequest struct {
 	EnabledToolsets []string `json:"enabled_toolsets,omitempty"`
 	Workdir         string   `json:"workdir,omitempty"`
 	NoAgent         bool     `json:"no_agent,omitempty"`
+	Timezone        string   `json:"timezone,omitempty"`
+	GraceMinutes    *int64   `json:"grace_minutes,omitempty"`
+	CatchUp         *bool    `json:"catch_up,omitempty"`
+	WrapResponse    *bool    `json:"wrap_response,omitempty"`
 }
 
 // ListCronJobs lists jobs for one profile. The dashboard's "all" aggregate

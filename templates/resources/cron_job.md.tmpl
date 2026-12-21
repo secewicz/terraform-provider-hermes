@@ -1,0 +1,18 @@
+---
+page_title: "{{.Name}} {{.Type}} - {{.RenderedProviderName}}"
+subcategory: "Routines"
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# `hermes_cron_job` Resource
+
+Hermes 1.0 shows cron jobs as Routines. The API and this resource keep the name `cron job`.
+
+{{ .Description | trimspace }}
+
+## Example Usage
+
+{{tffile "examples/resources/cron_job/example_1.tf"}}
+
+{{ .SchemaMarkdown | trimspace }}

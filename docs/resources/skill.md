@@ -1,11 +1,13 @@
 ---
 page_title: "hermes_skill Resource - hermes"
-subcategory: ""
+subcategory: "Capabilities"
 description: |-
   Manages the enabled state of one existing Hermes skill. This resource never creates or edits skill files; use hermes_skill_installation for explicit hub installation.
 ---
 
 # `hermes_skill` Resource
+
+Hermes 1.0 lists skills under Capabilities.
 
 Manages activation state for an existing Hermes skill. It does not create or
 edit skill files.

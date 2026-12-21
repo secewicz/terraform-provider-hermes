@@ -1,11 +1,13 @@
 ---
 page_title: "{{.Name}} {{.Type}} - {{.RenderedProviderName}}"
-subcategory: ""
+subcategory: "Capabilities"
 description: |-
 {{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
 ---
 
 # `hermes_skill_installation` Resource
+
+Hermes 1.0 lists skills under Capabilities and calls the skill hub Hermes Market.
 
 Manages a skill-hub installation through Hermes' security-scanned background
 action API.

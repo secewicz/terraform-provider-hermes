@@ -1,0 +1,23 @@
+---
+page_title: "{{.Name}} {{.Type}} - {{.RenderedProviderName}}"
+subcategory: "Capabilities"
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# `hermes_custom_skill` Resource
+
+Hermes 1.0 lists skills under Capabilities.
+
+Manages the `SKILL.md` of one custom skill in one Hermes profile.
+
+## Example Usage
+
+{{tffile "examples/resources/custom_skill/example_1.tf"}}
+
+A skill of the same name that already exists is adopted and its `SKILL.md` is
+rewritten. Hermes has no delete route for local skills, so destroying the
+resource removes it from state only and leaves a warning. Import with
+`terraform import hermes_custom_skill.release_notes assistant/release-notes`.
+
+{{ .SchemaMarkdown | trimspace }}

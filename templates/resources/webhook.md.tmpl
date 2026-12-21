@@ -1,0 +1,29 @@
+---
+page_title: "{{.Name}} {{.Type}} - {{.RenderedProviderName}}"
+subcategory: "Webhooks"
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# `hermes_webhook` Resource
+
+Manages one webhook subscription of a Hermes profile: which events it accepts,
+what the agent does with them, and where the result is delivered.
+
+## Example Usage
+
+{{tffile "examples/resources/webhook/example_1.tf"}}
+
+The HMAC secret is read from the environment variable named by `secret_env`
+while Terraform applies, sent to Hermes, and never written to state. Hermes
+has no partial update for a webhook, so every change posts the whole
+subscription again together with the current secret. To rotate the secret,
+change the variable and apply a change to the resource.
+
+The profile's webhook platform must already be enabled in Hermes. The provider
+does not enable it, because doing so restarts the gateway. Scripts and a
+per-webhook chat target are not managed. Import with
+`terraform import hermes_webhook.deploys assistant:deploys`, then set
+`secret_env`.
+
+{{ .SchemaMarkdown | trimspace }}

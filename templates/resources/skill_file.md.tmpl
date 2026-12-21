@@ -1,0 +1,25 @@
+---
+page_title: "{{.Name}} {{.Type}} - {{.RenderedProviderName}}"
+subcategory: "Capabilities"
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# `hermes_skill_file` Resource
+
+Hermes 1.0 lists skills under Capabilities.
+
+Manages one text file of a vendored skill below `skills/vendor/` in the
+profile home, such as its `SKILL.md` or a reference file.
+
+## Example Usage
+
+{{tffile "examples/resources/skill_file/example_1.tf"}}
+
+The file is written through the dashboard files API at
+`/opt/data/skills/vendor/` for the `default` profile and
+`/opt/data/profiles/<profile>/skills/vendor/` otherwise, which is the layout of
+the Hermes container image. A path that leaves that directory is rejected.
+Destroying the resource deletes the file.
+
+{{ .SchemaMarkdown | trimspace }}

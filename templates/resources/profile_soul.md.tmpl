@@ -1,0 +1,22 @@
+---
+page_title: "{{.Name}} {{.Type}} - {{.RenderedProviderName}}"
+subcategory: "Agents"
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# `hermes_profile_soul` Resource
+
+Hermes 1.0 calls a profile an agent. The API and this resource keep the name `profile`.
+
+Manages the `SOUL.md` of one Hermes profile: its persona and standing rules.
+
+## Example Usage
+
+{{tffile "examples/resources/profile_soul/example_1.tf"}}
+
+Hermes has no route that deletes `SOUL.md`, so destroying the resource empties
+the file. Import an existing file with the profile name:
+`terraform import hermes_profile_soul.assistant assistant`.
+
+{{ .SchemaMarkdown | trimspace }}

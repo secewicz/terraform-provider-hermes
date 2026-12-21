@@ -1,6 +1,6 @@
 ---
 page_title: "hermes_model_assignment Resource - hermes"
-subcategory: ""
+subcategory: "Models"
 description: |-
   Assigns Hermes' main or auxiliary model through the dashboard REST API.
 ---

@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	frameworkresource "github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -25,6 +26,7 @@ func TestSchemaContract(t *testing.T) {
 	for _, name := range []string{
 		"id", "profile", "name", "prompt", "schedule", "deliver", "skills", "model", "model_provider",
 		"base_url", "context_from", "enabled_toolsets", "workdir", "paused", "enabled", "state",
+		"timezone", "grace_minutes", "catch_up", "wrap_response",
 		"next_run_at", "last_run_at", "last_status",
 	} {
 		if _, ok := response.Schema.Attributes[name]; !ok {
@@ -255,6 +257,10 @@ func cronTerraformValue(t *testing.T, model resourceModel) map[string]tftypes.Va
 		"context_from":     terraformList(t, model.ContextFrom),
 		"enabled_toolsets": terraformList(t, model.EnabledToolsets),
 		"workdir":          tftypes.NewValue(tftypes.String, terraformString(model.Workdir)),
+		"timezone":         tftypes.NewValue(tftypes.String, terraformString(model.Timezone)),
+		"grace_minutes":    tftypes.NewValue(tftypes.Number, terraformInt64(model.GraceMinutes)),
+		"catch_up":         tftypes.NewValue(tftypes.Bool, terraformBool(model.CatchUp)),
+		"wrap_response":    tftypes.NewValue(tftypes.Bool, terraformBool(model.WrapResponse)),
 		"paused":           tftypes.NewValue(tftypes.Bool, terraformBool(model.Paused)),
 		"enabled":          tftypes.NewValue(tftypes.Bool, terraformBool(model.Enabled)),
 		"state":            tftypes.NewValue(tftypes.String, terraformString(model.State)),
@@ -285,4 +291,91 @@ func terraformBool(value types.Bool) any {
 		return nil
 	}
 	return value.ValueBool()
+}
+
+func terraformInt64(value types.Int64) any {
+	if value.IsNull() {
+		return nil
+	}
+	return value.ValueInt64()
+}
+
+func TestSchedulerOptionsRoundTrip(t *testing.T) {
+	var diagnostics diag.Diagnostics
+	model := resourceModel{
+		Profile:      types.StringValue("assistant"),
+		Schedule:     types.StringValue("0 7 * * *"),
+		Prompt:       types.StringValue("Summarize the night."),
+		Timezone:     types.StringValue("Europe/Warsaw"),
+		GraceMinutes: types.Int64Value(0),
+		CatchUp:      types.BoolValue(false),
+		WrapResponse: types.BoolNull(),
+	}
+	request := requestFromModel(context.Background(), model, &diagnostics)
+	if diagnostics.HasError() {
+		t.Fatalf("request diagnostics: %v", diagnostics)
+	}
+	encoded, err := json.Marshal(request)
+	if err != nil {
+		t.Fatalf("encode request: %v", err)
+	}
+	var sent map[string]any
+	if err := json.Unmarshal(encoded, &sent); err != nil {
+		t.Fatalf("decode request: %v", err)
+	}
+	if sent["timezone"] != "Europe/Warsaw" || sent["grace_minutes"] != float64(0) || sent["catch_up"] != false {
+		t.Fatalf("request = %s, want the timezone, a zero grace window and catch_up false", encoded)
+	}
+	if _, present := sent["wrap_response"]; present {
+		t.Fatalf("request = %s, want wrap_response omitted so Hermes inherits its setting", encoded)
+	}
+
+	plan := model
+	plan.Timezone = types.StringNull()
+	plan.GraceMinutes = types.Int64Value(15)
+	plan.CatchUp = types.BoolNull()
+	plan.WrapResponse = types.BoolValue(true)
+	updates, err := buildUpdates(context.Background(), plan, model)
+	if err != nil {
+		t.Fatalf("build updates: %v", err)
+	}
+	encoded, err = json.Marshal(updates)
+	if err != nil {
+		t.Fatalf("encode updates: %v", err)
+	}
+	if string(encoded) != `{"catch_up":null,"grace_minutes":15,"timezone":null,"wrap_response":true}` {
+		t.Fatalf("updates = %s", encoded)
+	}
+
+	zone, grace, wrap := "Europe/Warsaw", int64(15), true
+	var state resourceModel
+	setRemoteState(context.Background(), &state, "assistant", hermes.CronJob{ID: "job1", Timezone: &zone, GraceMinutes: &grace, WrapResponse: &wrap}, &diagnostics)
+	if diagnostics.HasError() {
+		t.Fatalf("state diagnostics: %v", diagnostics)
+	}
+	if state.Timezone.ValueString() != "Europe/Warsaw" || state.GraceMinutes.ValueInt64() != 15 || !state.CatchUp.IsNull() || !state.WrapResponse.ValueBool() {
+		t.Fatalf("state = %#v", state)
+	}
+}
+
+func TestValidateSchedulerOptions(t *testing.T) {
+	base := resourceModel{
+		Profile:  types.StringValue("assistant"),
+		Schedule: types.StringValue("every 1h"),
+		Deliver:  types.StringValue("local"),
+		Prompt:   types.StringValue("Check the queue."),
+	}
+	if err := validateConfig(context.Background(), base); err != nil {
+		t.Fatalf("valid config: %v", err)
+	}
+	blank := base
+	blank.Timezone = types.StringValue(" ")
+	if err := validateConfig(context.Background(), blank); err == nil {
+		t.Fatal("a blank timezone was accepted")
+	}
+	negative := base
+	negative.GraceMinutes = types.Int64Value(-1)
+	if err := validateConfig(context.Background(), negative); err == nil {
+		t.Fatal("a negative grace_minutes was accepted")
+	}
 }
