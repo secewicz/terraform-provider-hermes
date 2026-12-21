@@ -2,27 +2,31 @@ package hermes
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 )
 
 // DelegationRoute is one named model route of the model_map delegation
 // backend. Only the keys this provider manages are modelled; Hermes keeps
-// others (request_overrides, fallback_providers, profile) that a write
-// replaces. APIKey is sent on write; on read Hermes returns a redacted
-// preview that callers must ignore.
+// others (profile) that a write replaces. RequestOverrides (a JSON object)
+// and FallbackProviders (a JSON array) are carried as raw JSON. APIKey is sent
+// on write; on read Hermes returns a redacted preview that callers must
+// ignore.
 type DelegationRoute struct {
-	Name            string   `json:"name"`
-	Description     string   `json:"description,omitempty"`
-	Provider        string   `json:"provider,omitempty"`
-	Model           string   `json:"model,omitempty"`
-	BaseURL         string   `json:"base_url,omitempty"`
-	APIMode         string   `json:"api_mode,omitempty"`
-	APIKey          string   `json:"api_key,omitempty"`
-	ReasoningEffort string   `json:"reasoning_effort,omitempty"`
-	ServiceTier     string   `json:"service_tier,omitempty"`
-	Label           string   `json:"label,omitempty"`
-	Instructions    string   `json:"instructions,omitempty"`
-	Toolsets        []string `json:"toolsets,omitempty"`
+	Name              string          `json:"name"`
+	Description       string          `json:"description,omitempty"`
+	Provider          string          `json:"provider,omitempty"`
+	Model             string          `json:"model,omitempty"`
+	BaseURL           string          `json:"base_url,omitempty"`
+	APIMode           string          `json:"api_mode,omitempty"`
+	APIKey            string          `json:"api_key,omitempty"`
+	ReasoningEffort   string          `json:"reasoning_effort,omitempty"`
+	ServiceTier       string          `json:"service_tier,omitempty"`
+	Label             string          `json:"label,omitempty"`
+	Instructions      string          `json:"instructions,omitempty"`
+	Toolsets          []string        `json:"toolsets,omitempty"`
+	RequestOverrides  json.RawMessage `json:"request_overrides,omitempty"`
+	FallbackProviders json.RawMessage `json:"fallback_providers,omitempty"`
 }
 
 // DelegationProfileRoute is one Hermes profile a subagent may run as.

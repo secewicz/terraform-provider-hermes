@@ -30,3 +30,6 @@ All notable changes to this provider are documented here.
   `hermes_plugin`.
 - Fix catalog plugin installs, which omitted the `identifier` field Hermes
   requires.
+- Add `mirror_credentials` and `share_auth` to `hermes_profile`, and
+  `request_overrides_json` and `fallback_providers_json` to the model routes of
+  `hermes_delegation_routing`.

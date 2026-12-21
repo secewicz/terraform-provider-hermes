@@ -44,18 +44,20 @@ type modelMap struct {
 }
 
 type route struct {
-	Name            types.String `tfsdk:"name"`
-	Description     types.String `tfsdk:"description"`
-	Provider        types.String `tfsdk:"provider"`
-	Model           types.String `tfsdk:"model"`
-	BaseURL         types.String `tfsdk:"base_url"`
-	APIMode         types.String `tfsdk:"api_mode"`
-	APIKeyEnv       types.String `tfsdk:"api_key_env"`
-	ReasoningEffort types.String `tfsdk:"reasoning_effort"`
-	ServiceTier     types.String `tfsdk:"service_tier"`
-	Label           types.String `tfsdk:"label"`
-	Instructions    types.String `tfsdk:"instructions"`
-	Toolsets        types.List   `tfsdk:"toolsets"`
+	Name                  types.String `tfsdk:"name"`
+	Description           types.String `tfsdk:"description"`
+	Provider              types.String `tfsdk:"provider"`
+	Model                 types.String `tfsdk:"model"`
+	BaseURL               types.String `tfsdk:"base_url"`
+	APIMode               types.String `tfsdk:"api_mode"`
+	APIKeyEnv             types.String `tfsdk:"api_key_env"`
+	ReasoningEffort       types.String `tfsdk:"reasoning_effort"`
+	ServiceTier           types.String `tfsdk:"service_tier"`
+	Label                 types.String `tfsdk:"label"`
+	Instructions          types.String `tfsdk:"instructions"`
+	Toolsets              types.List   `tfsdk:"toolsets"`
+	RequestOverridesJSON  types.String `tfsdk:"request_overrides_json"`
+	FallbackProvidersJSON types.String `tfsdk:"fallback_providers_json"`
 }
 
 type profileRoutes struct {
@@ -149,6 +151,14 @@ func (r *Resource) Schema(_ context.Context, _ resource.SchemaRequest, resp *res
 									Optional:    true,
 									ElementType: types.StringType,
 									Description: "Toolset names that narrow the subagent's tools. A route can take tools away but never add one.",
+								},
+								"request_overrides_json": schema.StringAttribute{
+									Optional:    true,
+									Description: "Extra request parameters Hermes sends with this route's model calls, as a JSON object (for example from jsonencode). Hermes returns the stored value, which is kept in state: do not put secrets in it. Formatting and key order do not matter.",
+								},
+								"fallback_providers_json": schema.StringAttribute{
+									Optional:    true,
+									Description: "Providers Hermes tries when this route's provider fails, as a JSON array (for example from jsonencode). Hermes returns the stored value, which is kept in state: do not put secrets in it. Formatting does not matter, element order does.",
 								},
 							},
 						},
@@ -257,6 +267,12 @@ func buildRoutes(ctx context.Context, options []route) ([]hermes.DelegationRoute
 		}
 		if built.Toolsets, err = stringList(ctx, option.Toolsets); err != nil {
 			return nil, nil, fmt.Errorf("%s.toolsets: %w", label, err)
+		}
+		if built.RequestOverrides, err = jsonText(label+".request_overrides_json", option.RequestOverridesJSON, '{'); err != nil {
+			return nil, nil, err
+		}
+		if built.FallbackProviders, err = jsonText(label+".fallback_providers_json", option.FallbackProvidersJSON, '['); err != nil {
+			return nil, nil, err
 		}
 		if !option.APIKeyEnv.IsNull() && !option.APIKeyEnv.IsUnknown() {
 			variable := strings.TrimSpace(option.APIKeyEnv.ValueString())
@@ -429,6 +445,9 @@ func modelMapState(prior modelMap, remote hermes.DelegationModelMap) *modelMap {
 			Label:           optionalValue(entry.Label),
 			Instructions:    optionalValue(entry.Instructions),
 			Toolsets:        listOrNull(before.Toolsets, entry.Toolsets),
+
+			RequestOverridesJSON:  jsonState(before.RequestOverridesJSON, entry.RequestOverrides),
+			FallbackProvidersJSON: jsonState(before.FallbackProvidersJSON, entry.FallbackProviders),
 		})
 	}
 	return &modelMap{Default: nullable(remote.Default), Options: options}

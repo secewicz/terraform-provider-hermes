@@ -22,7 +22,7 @@ const keyVariable = "HERMES_TEST_DELEGATION_KEY"
 
 var toolsetsType = tftypes.List{ElementType: tftypes.String}
 
-var routeType = objectOf(tftypes.String, []string{"name", "description", "provider", "model", "base_url", "api_mode", "api_key_env", "reasoning_effort", "service_tier", "label", "instructions"}, "toolsets", toolsetsType)
+var routeType = objectOf(tftypes.String, []string{"name", "description", "provider", "model", "base_url", "api_mode", "api_key_env", "reasoning_effort", "service_tier", "label", "instructions", "request_overrides_json", "fallback_providers_json"}, "toolsets", toolsetsType)
 
 var modelMapType = objectOf(tftypes.String, []string{"default"}, "options", tftypes.List{ElementType: routeType})
 
@@ -73,6 +73,8 @@ func TestDelegationRoutingLifecycle(t *testing.T) {
 	firstOverrides["api_key_env"] = text(keyVariable)
 	firstOverrides["reasoning_effort"] = text("low")
 	firstOverrides["toolsets"] = list("web", "files")
+	firstOverrides["request_overrides_json"] = text("{ \"temperature\": 0.2,\n  \"extra_body\": {\"top_k\": 40} }")
+	firstOverrides["fallback_providers_json"] = text(`[ {"provider": "openrouter", "model": "backup"} ]`)
 	first := routeValue("fast", "Quick answers", "openrouter", "small-model", firstOverrides)
 	second := routeValue("deep", "Hard problems", "openrouter", "large-model", nil)
 	created := map[string]tftypes.Value{}
@@ -89,6 +91,17 @@ func TestDelegationRoutingLifecycle(t *testing.T) {
 	}
 	if len(stored.Profiles) != 1 || stored.ProfileDefault != "assistant" {
 		t.Fatalf("stored profile routes = %#v", stored)
+	}
+	overrides, isObject := stored.Options[0]["request_overrides"].(map[string]any)
+	if !isObject || overrides["temperature"] != 0.2 {
+		t.Fatalf("request_overrides sent as %#v, want the decoded JSON object", stored.Options[0]["request_overrides"])
+	}
+	fallbacks, isArray := stored.Options[0]["fallback_providers"].([]any)
+	if !isArray || len(fallbacks) != 1 {
+		t.Fatalf("fallback_providers sent as %#v, want the decoded JSON array", stored.Options[0]["fallback_providers"])
+	}
+	if _, present := stored.Options[1]["request_overrides"]; present {
+		t.Fatal("an omitted request_overrides_json must not be sent")
 	}
 	if attribute(t, state, "id") != "assistant" || attribute(t, state, "backend") != "model_map" || attribute(t, state, "blocked_reason") != "" {
 		t.Fatalf("created state: id = %q, backend = %q", attribute(t, state, "id"), attribute(t, state, "backend"))
@@ -155,6 +168,10 @@ func TestDelegationRoutingRefusesInvalidPlans(t *testing.T) {
 	cases["unknown effort"] = withModelMap("", good(map[string]tftypes.Value{"reasoning_effort": text("extreme")}))
 	cases["unknown tier"] = withModelMap("", good(map[string]tftypes.Value{"service_tier": text("turbo")}))
 	cases["unset key variable"] = withModelMap("", good(map[string]tftypes.Value{"api_key_env": text("HERMES_TEST_DELEGATION_UNSET")}))
+	cases["overrides not an object"] = withModelMap("", good(map[string]tftypes.Value{"request_overrides_json": text(`["a"]`)}))
+	cases["overrides invalid json"] = withModelMap("", good(map[string]tftypes.Value{"request_overrides_json": text(`{"a":`)}))
+	cases["fallbacks not an array"] = withModelMap("", good(map[string]tftypes.Value{"fallback_providers_json": text(`{"provider":"x"}`)}))
+	cases["fallbacks blank"] = withModelMap("", good(map[string]tftypes.Value{"fallback_providers_json": text("  ")}))
 	cases["default not listed"] = withModelMap("missing", good(nil))
 	cases["duplicate profile"] = map[string]tftypes.Value{"profile_routes": profileRoutesValue("", profileEntry("assistant", ""), profileEntry("assistant", ""))}
 	for name, overrides := range cases {
@@ -204,7 +221,7 @@ func list(values ...string) tftypes.Value {
 func routeValue(name, description, provider, model string, overrides map[string]tftypes.Value) tftypes.Value {
 	null := tftypes.NewValue(tftypes.String, nil)
 	values := map[string]tftypes.Value{}
-	for _, key := range []string{"base_url", "api_mode", "api_key_env", "reasoning_effort", "service_tier", "label", "instructions"} {
+	for _, key := range []string{"base_url", "api_mode", "api_key_env", "reasoning_effort", "service_tier", "label", "instructions", "request_overrides_json", "fallback_providers_json"} {
 		values[key] = null
 	}
 	values["name"] = text(name)
@@ -444,4 +461,44 @@ func writeJSON(w http.ResponseWriter, status int, value any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(value)
+}
+
+func TestJSONStateIgnoresFormatting(t *testing.T) {
+	prior := types.StringValue("{ \"b\": 1,\n \"a\": [1, 2] }")
+	if got := jsonState(prior, json.RawMessage(`{"a":[1,2],"b":1}`)); !got.Equal(prior) {
+		t.Fatalf("equal JSON changed state to %s", got)
+	}
+	if got := jsonState(prior, json.RawMessage(`{"a":[2,1],"b":1}`)); got.ValueString() != `{"a":[2,1],"b":1}` {
+		t.Fatalf("different JSON = %s, want the remote value", got)
+	}
+	if got := jsonState(types.StringNull(), nil); !got.IsNull() {
+		t.Fatalf("absent value = %s, want null", got)
+	}
+	if got := jsonState(types.StringNull(), json.RawMessage(`[]`)); !got.IsNull() {
+		t.Fatalf("empty array with nothing configured = %s, want null", got)
+	}
+	if got := jsonState(prior, nil); !got.IsNull() {
+		t.Fatalf("value Hermes dropped = %s, want null so drift shows", got)
+	}
+	empty := types.StringValue("{}")
+	if got := jsonState(empty, nil); !got.Equal(empty) {
+		t.Fatalf("configured empty object = %s, want it kept", got)
+	}
+}
+
+func TestJSONTextValidation(t *testing.T) {
+	if raw, err := jsonText("x", types.StringNull(), '{'); raw != nil || err != nil {
+		t.Fatalf("null = %s, %v; want nothing", raw, err)
+	}
+	if _, err := jsonText("x", types.StringValue(`{"a":1}`), '{'); err != nil {
+		t.Fatalf("object refused: %v", err)
+	}
+	if _, err := jsonText("x", types.StringValue(`[]`), '['); err != nil {
+		t.Fatalf("array refused: %v", err)
+	}
+	for _, bad := range []string{"", "{", "null", "1", `[]`} {
+		if _, err := jsonText("x", types.StringValue(bad), '{'); err == nil {
+			t.Fatalf("%q accepted as an object", bad)
+		}
+	}
 }

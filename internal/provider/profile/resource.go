@@ -17,18 +17,20 @@ import (
 var profileNamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$`)
 
 type resourceModel struct {
-	ID             types.String `tfsdk:"id"`
-	Name           types.String `tfsdk:"name"`
-	Description    types.String `tfsdk:"description"`
-	CloneFrom      types.String `tfsdk:"clone_from"`
-	CloneAll       types.Bool   `tfsdk:"clone_all"`
-	NoSkills       types.Bool   `tfsdk:"no_skills"`
-	IsDefault      types.Bool   `tfsdk:"is_default"`
-	Model          types.String `tfsdk:"model"`
-	ModelProvider  types.String `tfsdk:"model_provider"`
-	HasEnv         types.Bool   `tfsdk:"has_env"`
-	SkillCount     types.Int64  `tfsdk:"skill_count"`
-	GatewayRunning types.Bool   `tfsdk:"gateway_running"`
+	ID                types.String `tfsdk:"id"`
+	Name              types.String `tfsdk:"name"`
+	Description       types.String `tfsdk:"description"`
+	CloneFrom         types.String `tfsdk:"clone_from"`
+	CloneAll          types.Bool   `tfsdk:"clone_all"`
+	NoSkills          types.Bool   `tfsdk:"no_skills"`
+	MirrorCredentials types.Bool   `tfsdk:"mirror_credentials"`
+	ShareAuth         types.Bool   `tfsdk:"share_auth"`
+	IsDefault         types.Bool   `tfsdk:"is_default"`
+	Model             types.String `tfsdk:"model"`
+	ModelProvider     types.String `tfsdk:"model_provider"`
+	HasEnv            types.Bool   `tfsdk:"has_env"`
+	SkillCount        types.Int64  `tfsdk:"skill_count"`
+	GatewayRunning    types.Bool   `tfsdk:"gateway_running"`
 }
 
 type Resource struct {
@@ -263,12 +265,24 @@ func (r *Resource) readIntoState(ctx context.Context, name string, state *tfsdk.
 
 func createRequest(plan resourceModel) hermes.CreateProfileRequest {
 	return hermes.CreateProfileRequest{
-		Name:        optionalString(plan.Name),
-		CloneFrom:   optionalString(plan.CloneFrom),
-		CloneAll:    boolValue(plan.CloneAll),
-		NoSkills:    boolValue(plan.NoSkills),
-		Description: optionalString(plan.Description),
+		Name:              optionalString(plan.Name),
+		CloneFrom:         optionalString(plan.CloneFrom),
+		CloneAll:          boolValue(plan.CloneAll),
+		NoSkills:          boolValue(plan.NoSkills),
+		Description:       optionalString(plan.Description),
+		MirrorCredentials: optionalBool(plan.MirrorCredentials),
+		ShareAuth:         optionalBool(plan.ShareAuth),
 	}
+}
+
+// optionalBool returns nil when the value is unset so Hermes keeps its own
+// default; an explicit false must still be sent.
+func optionalBool(value types.Bool) *bool {
+	if value.IsNull() || value.IsUnknown() {
+		return nil
+	}
+	result := value.ValueBool()
+	return &result
 }
 
 func validateName(value types.String) error {

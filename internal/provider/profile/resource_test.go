@@ -2,7 +2,9 @@ package profile
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 
 	frameworkresource "github.com/hashicorp/terraform-plugin-framework/resource"
@@ -22,7 +24,7 @@ func TestProfileSchemaContract(t *testing.T) {
 	if diagnostics := response.Schema.ValidateImplementation(context.Background()); diagnostics.HasError() {
 		t.Fatalf("schema validation diagnostics: %v", diagnostics)
 	}
-	for _, name := range []string{"id", "name", "description", "clone_from", "clone_all", "no_skills", "is_default", "model", "model_provider", "has_env", "skill_count", "gateway_running"} {
+	for _, name := range []string{"id", "name", "description", "clone_from", "clone_all", "no_skills", "mirror_credentials", "share_auth", "is_default", "model", "model_provider", "has_env", "skill_count", "gateway_running"} {
 		if _, ok := response.Schema.Attributes[name]; !ok {
 			t.Fatalf("profile schema is missing %q", name)
 		}
@@ -91,6 +93,9 @@ func TestResourceCreateAndReadLifecycle(t *testing.T) {
 	}
 	if client.created.Name != "assistant" || client.created.CloneFrom != "default" || !client.created.NoSkills {
 		t.Fatalf("create request = %#v, want clone options", client.created)
+	}
+	if client.created.MirrorCredentials != nil || client.created.ShareAuth != nil {
+		t.Fatalf("create request = %#v, want unset credential options to stay unset", client.created)
 	}
 
 	var created resourceModel
@@ -188,18 +193,20 @@ func profileState(t *testing.T, model resourceModel) tfsdk.State {
 
 func profileTerraformValue(model resourceModel) map[string]tftypes.Value {
 	return map[string]tftypes.Value{
-		"id":              terraformString(model.ID),
-		"name":            terraformString(model.Name),
-		"description":     terraformString(model.Description),
-		"clone_from":      terraformString(model.CloneFrom),
-		"clone_all":       terraformBool(model.CloneAll),
-		"no_skills":       terraformBool(model.NoSkills),
-		"is_default":      terraformBool(model.IsDefault),
-		"model":           terraformString(model.Model),
-		"model_provider":  terraformString(model.ModelProvider),
-		"has_env":         terraformBool(model.HasEnv),
-		"skill_count":     terraformInt64(model.SkillCount),
-		"gateway_running": terraformBool(model.GatewayRunning),
+		"id":                 terraformString(model.ID),
+		"name":               terraformString(model.Name),
+		"description":        terraformString(model.Description),
+		"clone_from":         terraformString(model.CloneFrom),
+		"clone_all":          terraformBool(model.CloneAll),
+		"no_skills":          terraformBool(model.NoSkills),
+		"mirror_credentials": terraformBool(model.MirrorCredentials),
+		"share_auth":         terraformBool(model.ShareAuth),
+		"is_default":         terraformBool(model.IsDefault),
+		"model":              terraformString(model.Model),
+		"model_provider":     terraformString(model.ModelProvider),
+		"has_env":            terraformBool(model.HasEnv),
+		"skill_count":        terraformInt64(model.SkillCount),
+		"gateway_running":    terraformBool(model.GatewayRunning),
 	}
 }
 
@@ -323,5 +330,30 @@ func TestOmittedDescriptionStaysNull(t *testing.T) {
 	setRemoteState(&state, hermes.Profile{Name: "assistant"})
 	if !state.Description.IsNull() {
 		t.Fatalf("description = %#v, want null for an empty remote description", state.Description)
+	}
+}
+
+func TestCreateRequestSendsExplicitCredentialOptions(t *testing.T) {
+	request := createRequest(resourceModel{
+		Name:              types.StringValue("isolated"),
+		MirrorCredentials: types.BoolValue(false),
+		ShareAuth:         types.BoolValue(false),
+	})
+	if request.MirrorCredentials == nil || *request.MirrorCredentials || request.ShareAuth == nil || *request.ShareAuth {
+		t.Fatalf("create request = %#v, want both options sent as false", request)
+	}
+	body, err := json.Marshal(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(body), `"mirror_credentials":false`) || !strings.Contains(string(body), `"share_auth":false`) {
+		t.Fatalf("create body = %s, want explicit false values", body)
+	}
+	unset, err := json.Marshal(createRequest(resourceModel{Name: types.StringValue("plain")}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(unset), "mirror_credentials") || strings.Contains(string(unset), "share_auth") {
+		t.Fatalf("create body = %s, want unset options omitted", unset)
 	}
 }

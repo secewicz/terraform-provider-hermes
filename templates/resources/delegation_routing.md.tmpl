@@ -30,10 +30,16 @@ state. Hermes returns only a redacted preview of stored keys, so a key changed
 outside Terraform is not detected. A route without `api_key_env` is written
 without a key.
 
-Route fields this provider does not model (`request_overrides`,
-`fallback_providers`, `profile`, and keys declared by third-party backends) are
-replaced when a block is written, because Hermes replaces the block. The
-resource does not install or enable delegation plugins.
+`request_overrides_json` (a JSON object) and `fallback_providers_json` (a JSON
+array) take JSON text, for example from `jsonencode`. They are validated before
+any request, sent as decoded JSON and compared by meaning, so formatting and
+object key order cause no diff. Hermes returns them unredacted and they are
+kept in state, so do not put secrets in them; use `api_key_env` for keys.
+
+Route fields this provider does not model (`profile` and keys declared by
+third-party backends) are replaced when a block is written, because Hermes
+replaces the block. The resource does not install or enable delegation
+plugins.
 
 Hermes has no way to delete routes or to restore the previous backend, so
 destroying the resource only removes it from state and prints a warning.

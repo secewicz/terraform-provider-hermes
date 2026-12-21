@@ -33,12 +33,14 @@ type profileListResponse struct {
 // profile builder has additional best-effort fields; they are intentionally
 // not exposed until their ownership and failure semantics are stable.
 type CreateProfileRequest struct {
-	Name             string `json:"name"`
-	CloneFrom        string `json:"clone_from,omitempty"`
-	CloneFromDefault bool   `json:"clone_from_default,omitempty"`
-	CloneAll         bool   `json:"clone_all,omitempty"`
-	NoSkills         bool   `json:"no_skills,omitempty"`
-	Description      string `json:"description,omitempty"`
+	Name              string `json:"name"`
+	CloneFrom         string `json:"clone_from,omitempty"`
+	CloneFromDefault  bool   `json:"clone_from_default,omitempty"`
+	CloneAll          bool   `json:"clone_all,omitempty"`
+	NoSkills          bool   `json:"no_skills,omitempty"`
+	Description       string `json:"description,omitempty"`
+	MirrorCredentials *bool  `json:"mirror_credentials,omitempty"`
+	ShareAuth         *bool  `json:"share_auth,omitempty"`
 }
 
 // ListProfiles returns all profiles visible to the authenticated dashboard
