@@ -13,10 +13,13 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/content"
+	"github.com/secewicz/terraform-provider-hermes/internal/provider/credential"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/cron"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/custom"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/delegation"
+	"github.com/secewicz/terraform-provider-hermes/internal/provider/envvar"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/gatewayconnection"
+	"github.com/secewicz/terraform-provider-hermes/internal/provider/hook"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/instancesettings"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/mcp"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/messaging"
@@ -121,6 +124,9 @@ func (p *Provider) Resources(_ context.Context) []func() resource.Resource {
 		instancesettings.NewSharedMetricsConsentResource,
 		delegation.NewResource,
 		moa.NewResource,
+		envvar.NewResource,
+		credential.NewResource,
+		hook.NewResource,
 	}
 }
 

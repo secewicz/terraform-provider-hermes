@@ -1,0 +1,54 @@
+---
+page_title: "{{.Name}} {{.Type}} - {{.RenderedProviderName}}"
+subcategory: "Settings"
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# `hermes_env_var` Resource
+
+Manages one environment variable in the `.env` file of a Hermes profile, such
+as a provider API key.
+
+## Example Usage
+
+{{tffile "examples/resources/env_var/example_1.tf"}}
+
+The value is read from the environment variable named by `value_env` while
+Terraform applies, sent to Hermes, and never written to state or the plan.
+Hermes lists a masked preview of each value, with the first and last four
+characters of a long secret. The provider ignores it, never stores it, and
+never calls Hermes' reveal route.
+
+Terraform cannot see a value, so it cannot notice that the secret behind
+`value_env` was rotated. Change `value_version` to send the value again.
+
+## What Hermes does on a write
+
+Setting a variable writes the `.env` file and then reconciles the rest of the
+credential state: `config.yaml` entries that still hold the previous value are
+rewritten, a suppression of the variable's credential source is lifted, and the
+credential pool of every provider that reads the variable is reloaded. Removing
+a variable clears the same places: env-seeded credential pool entries, cached
+model lists of the affected providers, and `config.yaml` entries holding the
+same value. Manual and OAuth pool entries are kept.
+
+The route handlers for these calls do not restart the gateway. Whether a
+running gateway picks up a changed value before its next restart is decided by
+Hermes, and this provider does not check it.
+
+## Limits
+
+- Read compares presence only. Hermes returns no comparable value, so a value
+  changed inside Hermes is not detected as drift. A variable that is no longer
+  set is removed from state.
+- Hermes refuses names that change how its processes start or where they run,
+  such as `PATH`, `LD_PRELOAD`, `PYTHONPATH` and `HERMES_HOME`. The apply fails
+  with Hermes' refusal.
+- Provider API keys can also be pooled with `hermes_credential`. Messaging
+  platform secrets belong to `hermes_messaging_platform`.
+
+Import with `terraform import hermes_env_var.openrouter assistant:OPENROUTER_API_KEY`,
+then set `value_env`. The next apply sends the value once.
+
+{{ .SchemaMarkdown | trimspace }}
