@@ -23,7 +23,7 @@ type resourceModel struct {
 	Profile          types.String `tfsdk:"profile"`
 	Name             types.String `tfsdk:"name"`
 	Enabled          types.Bool   `tfsdk:"enabled"`
-	Provider         types.String `tfsdk:"provider"`
+	Provider         types.String `tfsdk:"backend_provider"`
 	Model            types.String `tfsdk:"model"`
 	Label            types.String `tfsdk:"label"`
 	Description      types.String `tfsdk:"description"`
@@ -303,7 +303,7 @@ func validateConfig(config resourceModel) error {
 		return nil
 	}
 	if !config.Provider.IsNull() && !config.Provider.IsUnknown() && strings.TrimSpace(config.Provider.ValueString()) == "" {
-		return fmt.Errorf("provider must not be empty; omit it to leave the selection untouched")
+		return fmt.Errorf("backend_provider must not be empty; omit it to leave the selection untouched")
 	}
 	if !config.Model.IsNull() && !config.Model.IsUnknown() {
 		if strings.TrimSpace(config.Model.ValueString()) == "" {

@@ -20,7 +20,7 @@ Destroy disables the toolset. Enabling some toolsets can cause Hermes to start
 its own post-setup action; this provider does not silently execute or poll that
 action.
 
-`provider` and `model` select the toolset's backend through Hermes' provider and
+`backend_provider` and `model` select the toolset's backend through Hermes' provider and
 model routes, which only write configuration. The provider's credentials (the
 toolset `env` route) and its post-setup action are deliberately not managed by
 this resource. `model` exists only for the `image_gen` and `video_gen` toolsets.

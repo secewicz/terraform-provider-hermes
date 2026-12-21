@@ -24,11 +24,11 @@ resource "hermes_toolset" "web" {
 # Select the backend of an image generation toolset. Credentials for the
 # provider are not managed here and Hermes' post-setup action is never run.
 resource "hermes_toolset" "image_gen" {
-  profile  = "default"
-  name     = "image_gen"
-  enabled  = true
-  provider = "fal"
-  model    = "flux-pro"
+  profile          = "default"
+  name             = "image_gen"
+  enabled          = true
+  backend_provider = "fal"
+  model            = "flux-pro"
 }
 ```
 
@@ -36,7 +36,7 @@ Destroy disables the toolset. Enabling some toolsets can cause Hermes to start
 its own post-setup action; this provider does not silently execute or poll that
 action.
 
-`provider` and `model` select the toolset's backend through Hermes' provider and
+`backend_provider` and `model` select the toolset's backend through Hermes' provider and
 model routes, which only write configuration. The provider's credentials (the
 toolset `env` route) and its post-setup action are deliberately not managed by
 this resource. `model` exists only for the `image_gen` and `video_gen` toolsets.
@@ -53,8 +53,8 @@ Both attributes are read back only when you set them.
 
 ### Optional
 
-- `model` (String) Backend model for the `image_gen` or `video_gen` toolset, validated by Hermes against the provider's catalog. Other toolsets have no model catalog and refuse it. Applies to the provider set in `provider`, or to the active one when that is omitted. Omit to leave the selection untouched.
-- `provider` (String) Name of the backend provider Hermes should use for this toolset, as listed in its provider picker (for example a web search or image generation backend). Only the selection is written: credentials are not managed here, and the provider's post-setup action is never run. Omit to leave the selection untouched.
+- `backend_provider` (String) Name of the backend provider Hermes should use for this toolset, as listed in its provider picker (for example a web search or image generation backend). Only the selection is written: credentials are not managed here, and the provider's post-setup action is never run. Omit to leave the selection untouched.
+- `model` (String) Backend model for the `image_gen` or `video_gen` toolset, validated by Hermes against the provider's catalog. Other toolsets have no model catalog and refuse it. Applies to the provider set in `backend_provider`, or to the active one when that is omitted. Omit to leave the selection untouched.
 
 ### Read-Only
 

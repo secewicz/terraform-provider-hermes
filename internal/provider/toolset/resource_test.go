@@ -21,7 +21,7 @@ func TestSchemaContract(t *testing.T) {
 	if diagnostics := response.Schema.ValidateImplementation(context.Background()); diagnostics.HasError() {
 		t.Fatalf("schema validation diagnostics: %v", diagnostics)
 	}
-	for _, name := range []string{"id", "profile", "name", "enabled", "provider", "model", "label", "description", "platform", "platform_label", "available", "configured", "tools", "post_setup_started"} {
+	for _, name := range []string{"id", "profile", "name", "enabled", "backend_provider", "model", "label", "description", "platform", "platform_label", "available", "configured", "tools", "post_setup_started"} {
 		if _, ok := response.Schema.Attributes[name]; !ok {
 			t.Fatalf("toolset schema is missing %q", name)
 		}
@@ -167,7 +167,7 @@ func toolsetTerraformValue(t *testing.T, model resourceModel) map[string]tftypes
 		"profile":            terraformString(model.Profile),
 		"name":               terraformString(model.Name),
 		"enabled":            terraformBool(model.Enabled),
-		"provider":           terraformString(model.Provider),
+		"backend_provider":   terraformString(model.Provider),
 		"model":              terraformString(model.Model),
 		"label":              terraformString(model.Label),
 		"description":        terraformString(model.Description),
