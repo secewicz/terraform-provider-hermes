@@ -30,25 +30,29 @@ func TestProviderMetadataAndResources(t *testing.T) {
 	}
 
 	resources := instance.Resources(context.Background())
-	if len(resources) != 15 {
-		t.Fatalf("registered resource count = %d, want model assignment, profile, custom provider, MCP, messaging, cron, plugin, skill, skill installation, toolset, profile soul, custom skill, skill file, team file, and webhook", len(resources))
+	if len(resources) != 19 {
+		t.Fatalf("registered resource count = %d, want model assignment, profile, custom provider, MCP, messaging, cron, plugin, skill, skill installation, toolset, profile soul, custom skill, skill file, team file, webhook, gateway connection, update channel, plugin auto-update, and shared-metrics consent", len(resources))
 	}
 	wantResources := map[string]bool{
-		"hermes_model_assignment":   false,
-		"hermes_profile":            false,
-		"hermes_mcp_server":         false,
-		"hermes_messaging_platform": false,
-		"hermes_cron_job":           false,
-		"hermes_custom_provider":    false,
-		"hermes_plugin":             false,
-		"hermes_skill":              false,
-		"hermes_skill_installation": false,
-		"hermes_toolset":            false,
-		"hermes_profile_soul":       false,
-		"hermes_custom_skill":       false,
-		"hermes_skill_file":         false,
-		"hermes_team_file":          false,
-		"hermes_webhook":            false,
+		"hermes_model_assignment":       false,
+		"hermes_profile":                false,
+		"hermes_mcp_server":             false,
+		"hermes_messaging_platform":     false,
+		"hermes_cron_job":               false,
+		"hermes_custom_provider":        false,
+		"hermes_plugin":                 false,
+		"hermes_skill":                  false,
+		"hermes_skill_installation":     false,
+		"hermes_toolset":                false,
+		"hermes_profile_soul":           false,
+		"hermes_custom_skill":           false,
+		"hermes_skill_file":             false,
+		"hermes_team_file":              false,
+		"hermes_webhook":                false,
+		"hermes_gateway_connection":     false,
+		"hermes_update_channel":         false,
+		"hermes_plugin_auto_update":     false,
+		"hermes_shared_metrics_consent": false,
 	}
 	for _, factory := range resources {
 		var resourceMetadata frameworkresource.MetadataResponse
@@ -69,8 +73,8 @@ func TestProviderMetadataAndResources(t *testing.T) {
 		t.Fatalf("registered data source count = %d, want hermes_status and hermes_model_options", len(dataSources))
 	}
 	wantDataSources := map[string]bool{
-		"hermes_status":        false,
-		"hermes_model_options": false,
+		"hermes_status":                 false,
+		"hermes_model_options":          false,
 	}
 	for _, factory := range dataSources {
 		var dataSourceMetadata frameworkdatasource.MetadataResponse

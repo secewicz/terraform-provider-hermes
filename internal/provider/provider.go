@@ -15,6 +15,8 @@ import (
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/content"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/cron"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/custom"
+	"github.com/secewicz/terraform-provider-hermes/internal/provider/gatewayconnection"
+	"github.com/secewicz/terraform-provider-hermes/internal/provider/instancesettings"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/mcp"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/messaging"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/model"
@@ -107,6 +109,10 @@ func (p *Provider) Resources(_ context.Context) []func() resource.Resource {
 		content.NewTeamFileResource,
 		content.NewSkillFileResource,
 		webhook.NewResource,
+		gatewayconnection.NewResource,
+		instancesettings.NewUpdateChannelResource,
+		instancesettings.NewPluginAutoUpdateResource,
+		instancesettings.NewSharedMetricsConsentResource,
 	}
 }
 

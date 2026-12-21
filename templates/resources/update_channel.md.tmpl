@@ -1,0 +1,29 @@
+---
+page_title: "{{.Name}} {{.Type}} - {{.RenderedProviderName}}"
+subcategory: "Settings"
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# `hermes_update_channel` Resource
+
+Manages the update channel of this Hermes install. The API route is
+`/api/hermes/update/channel`; the Hermes app shows the choice under Settings,
+Version & updates.
+
+## Example Usage
+
+{{tffile "examples/resources/update_channel/example_1.tf"}}
+
+The provider reads the current channel from Hermes' update check and saves a
+new one with the channel route. It never calls the routes that apply or cancel
+an update, so changing the channel starts nothing; the next update follows the
+new channel when someone runs it. Hermes only accepts a channel on a git source
+install that is not managed externally. On any other install apply fails with
+an explanation and nothing is changed.
+
+Hermes has no way to unset a channel, so destroying the resource only removes
+it from state and leaves the install on the last channel chosen. Import with
+`terraform import hermes_update_channel.this update_channel`.
+
+{{ .SchemaMarkdown | trimspace }}
