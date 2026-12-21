@@ -105,7 +105,7 @@ func deleteResource(instance resource.Resource, state tfsdk.State) diag.Diagnost
 	return response.Diagnostics
 }
 
-func importResource(t *testing.T, instance resource.Resource, id string) (tfsdk.State, diag.Diagnostics) {
+func importResource(t *testing.T, instance resource.ResourceWithImportState, id string) (tfsdk.State, diag.Diagnostics) {
 	t.Helper()
 	response := resource.ImportStateResponse{State: stateFor(t, instance, nil)}
 	instance.ImportState(context.Background(), resource.ImportStateRequest{ID: id}, &response)

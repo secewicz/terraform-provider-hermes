@@ -5,7 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
@@ -141,7 +140,7 @@ func TestMemoryProviderImport(t *testing.T) {
 	}
 }
 
-func importedRead(t *testing.T, instance resource.Resource, id string) (tfsdk.State, bool) {
+func importedRead(t *testing.T, instance *MemoryProviderResource, id string) (tfsdk.State, bool) {
 	t.Helper()
 	imported, diagnostics := importResource(t, instance, id)
 	if diagnostics.HasError() {
