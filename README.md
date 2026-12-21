@@ -119,11 +119,11 @@ configuration:
 ```sh
 make build
 TF_CLI_CONFIG_FILE=<(./scripts/dev-cli-config.sh) \
-  tofu -chdir=/path/to/your/workspace plan -refresh=true
+  terraform -chdir=/path/to/your/workspace plan -refresh=true
 ```
 
 The override is local to that shell command and bypasses the Hermes provider's
-release checksum, so rebuilds can be tested immediately. Do not run `tofu init`
+release checksum, so rebuilds can be tested immediately. Do not run `terraform init`
 after every provider rebuild; initialize the workspace once using a temporary
 filesystem mirror until the provider is published. Remote Terraform/OpenTofu
 runners cannot use a binary from a developer workstation, so remote runs still
