@@ -32,12 +32,16 @@ resource "hermes_delegation_routing" "assistant" {
         api_key_env = "HERMES_ROUTE_QUICK_API_KEY"
       },
       {
-        name             = "deep"
-        description      = "Slow, careful reasoning for hard problems."
-        provider         = "openrouter"
-        model            = "anthropic/claude-opus-4.8"
-        reasoning_effort = "high"
-        toolsets         = ["web", "files"]
+        name                   = "deep"
+        description            = "Slow, careful reasoning for hard problems."
+        provider               = "openrouter"
+        model                  = "anthropic/claude-opus-4.8"
+        reasoning_effort       = "high"
+        toolsets               = ["web", "files"]
+        request_overrides_json = jsonencode({ temperature = 0.2 })
+        fallback_providers_json = jsonencode([
+          { provider = "openrouter", model = "anthropic/claude-sonnet-5-5" },
+        ])
       },
     ]
   }
@@ -56,10 +60,16 @@ state. Hermes returns only a redacted preview of stored keys, so a key changed
 outside Terraform is not detected. A route without `api_key_env` is written
 without a key.
 
-Route fields this provider does not model (`request_overrides`,
-`fallback_providers`, `profile`, and keys declared by third-party backends) are
-replaced when a block is written, because Hermes replaces the block. The
-resource does not install or enable delegation plugins.
+`request_overrides_json` (a JSON object) and `fallback_providers_json` (a JSON
+array) take JSON text, for example from `jsonencode`. They are validated before
+any request, sent as decoded JSON and compared by meaning, so formatting and
+object key order cause no diff. Hermes returns them unredacted and they are
+kept in state, so do not put secrets in them; use `api_key_env` for keys.
+
+Route fields this provider does not model (`profile` and keys declared by
+third-party backends) are replaced when a block is written, because Hermes
+replaces the block. The resource does not install or enable delegation
+plugins.
 
 Hermes has no way to delete routes or to restore the previous backend, so
 destroying the resource only removes it from state and prints a warning.
@@ -110,10 +120,12 @@ Optional:
 - `api_key_env` (String) Name of an environment variable of the Terraform process that holds the route's API key. The key is read during apply, sent to Hermes and never stored in state.
 - `api_mode` (String) API mode Hermes uses for the endpoint.
 - `base_url` (String) Custom OpenAI-compatible endpoint. Required unless `provider` is set.
+- `fallback_providers_json` (String) Providers Hermes tries when this route's provider fails, as a JSON array (for example from jsonencode). Hermes returns the stored value, which is kept in state: do not put secrets in it. Formatting does not matter, element order does.
 - `instructions` (String) Standing instructions added to the subagent's system prompt.
 - `label` (String) Short text shown with the subagent's progress and result.
 - `provider` (String) Hermes provider the route calls. Required unless `base_url` is set.
 - `reasoning_effort` (String) Reasoning effort: `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`, `ultra` or `persistent`.
+- `request_overrides_json` (String) Extra request parameters Hermes sends with this route's model calls, as a JSON object (for example from jsonencode). Hermes returns the stored value, which is kept in state: do not put secrets in it. Formatting and key order do not matter.
 - `service_tier` (String) Service tier: `normal`, `fast` or `ultrafast`.
 - `toolsets` (List of String) Toolset names that narrow the subagent's tools. A route can take tools away but never add one.
 

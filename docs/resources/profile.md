@@ -42,9 +42,11 @@ resource "hermes_profile" "researcher" {
 - `clone_all` (Boolean) Clone the source profile's complete state during creation. Changing this requires replacement.
 - `clone_from` (String) Optional existing profile to clone during creation. Changing this requires replacement.
 - `description` (String) Human-readable profile description.
+- `mirror_credentials` (Boolean) Copy the launch profile's provider and tool keys, voice settings and model into the new profile during creation (bot tokens and allowlists are stripped). Hermes defaults to `true` when omitted; `false` copies no keys, logins or model, and the root profile's logins stay readable through Hermes' fallback. Applies only at creation, so changing it requires replacement; Hermes does not report it back.
 - `model` (String) Main model of this profile. Set together with `model_provider`; omit both to leave the model unmanaged and report what Hermes has. Hermes validates the pair against its model catalog and may normalize it; take the values from `hermes_model_options`.
 - `model_provider` (String) Model provider of this profile. Set together with `model`; omit both to leave the model unmanaged and report what Hermes has.
 - `no_skills` (Boolean) Skip bundled skill seeding during creation. Changing this requires replacement.
+- `share_auth` (Boolean) Let the new profile read the root profile's `auth.json` instead of getting its own copy. Hermes defaults to `true` when omitted; `false` copies the logins once and drops single-use OAuth grants. Only has an effect together with `mirror_credentials`. Applies only at creation, so changing it requires replacement; Hermes does not report it back.
 
 ### Read-Only
 

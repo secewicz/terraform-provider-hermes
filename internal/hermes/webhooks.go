@@ -15,6 +15,7 @@ type Webhook struct {
 	Deliver     string   `json:"deliver"`
 	DeliverOnly bool     `json:"deliver_only"`
 	Prompt      string   `json:"prompt"`
+	Script      string   `json:"script"`
 	Skills      []string `json:"skills"`
 	URL         string   `json:"url"`
 	Signature   any      `json:"signature"`
@@ -31,15 +32,17 @@ func (w Webhook) SignatureText() string {
 // WebhookRequest is accepted by Hermes' create route. Posting a name that
 // already exists replaces that subscription, including its secret.
 type WebhookRequest struct {
-	Name        string   `json:"name"`
-	Description string   `json:"description,omitempty"`
-	Events      []string `json:"events"`
-	Prompt      string   `json:"prompt,omitempty"`
-	Skills      []string `json:"skills"`
-	Deliver     string   `json:"deliver,omitempty"`
-	DeliverOnly bool     `json:"deliver_only"`
-	Secret      string   `json:"secret,omitempty"`
-	Signature   string   `json:"signature,omitempty"`
+	Name          string   `json:"name"`
+	Description   string   `json:"description,omitempty"`
+	Events        []string `json:"events"`
+	Prompt        string   `json:"prompt,omitempty"`
+	Script        string   `json:"script,omitempty"`
+	Skills        []string `json:"skills"`
+	Deliver       string   `json:"deliver,omitempty"`
+	DeliverChatID string   `json:"deliver_chat_id,omitempty"`
+	DeliverOnly   bool     `json:"deliver_only"`
+	Secret        string   `json:"secret,omitempty"`
+	Signature     string   `json:"signature,omitempty"`
 }
 
 // ListWebhooks returns the profile's subscriptions and whether its webhook

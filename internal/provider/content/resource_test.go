@@ -190,14 +190,14 @@ func TestSkillFileLifecycle(t *testing.T) {
 }
 
 func TestSkillFilePath(t *testing.T) {
-	if got, err := skillFilePath("default", "team/review/SKILL.md"); err != nil || got != "/opt/data/skills/vendor/team/review/SKILL.md" {
+	if got, err := skillFilePath("/opt/data", "default", "team/review/SKILL.md"); err != nil || got != "/opt/data/skills/vendor/team/review/SKILL.md" {
 		t.Fatalf("default profile path = %q, %v", got, err)
 	}
-	if got, err := skillFilePath("assistant", "team/./review/../review/notes.md"); err != nil || got != "/opt/data/profiles/assistant/skills/vendor/team/review/notes.md" {
+	if got, err := skillFilePath("/opt/data", "assistant", "team/./review/../review/notes.md"); err != nil || got != "/opt/data/profiles/assistant/skills/vendor/team/review/notes.md" {
 		t.Fatalf("named profile path = %q, %v", got, err)
 	}
 	for _, invalid := range [][2]string{{"assistant", ""}, {"assistant", "."}, {"assistant", ".."}, {"assistant", "../other/SKILL.md"}, {"assistant", "a/../../SKILL.md"}, {"assistant", "/etc/passwd"}, {"Assistant", "a.md"}, {"../x", "a.md"}, {"", "a.md"}} {
-		if got, err := skillFilePath(invalid[0], invalid[1]); err == nil {
+		if got, err := skillFilePath("/opt/data", invalid[0], invalid[1]); err == nil {
 			t.Fatalf("skillFilePath(%q, %q) = %q, want an error", invalid[0], invalid[1], got)
 		}
 	}
@@ -251,12 +251,95 @@ func TestTeamFileLifecycle(t *testing.T) {
 }
 
 func TestTeamFilePath(t *testing.T) {
-	if got, err := fullPath("policies/./review.md"); err != nil || got != "/opt/data/team/policies/review.md" {
+	if got, err := fullPath("/opt/data", "policies/./review.md"); err != nil || got != "/opt/data/team/policies/review.md" {
 		t.Fatalf("team path = %q, %v", got, err)
 	}
 	for _, invalid := range []string{"", ".", "..", "../secrets.yaml", "a/../../secrets.yaml", "/etc/passwd"} {
-		if got, err := fullPath(invalid); err == nil {
+		if got, err := fullPath("/opt/data", invalid); err == nil {
 			t.Fatalf("fullPath(%q) = %q, want an error", invalid, got)
+		}
+	}
+}
+
+func TestFilesFollowConfiguredDataDir(t *testing.T) {
+	fake, client := newFakeHermes(t)
+	client.SetDataDir("/srv/hermes")
+
+	team := &TeamFileResource{client: client}
+	state, diagnostics := createResource(t, team, map[string]tftypes.Value{"id": unknown(), "path": text("projects/example.yaml"), "content": text("a: 1\n")})
+	if got, _ := fake.file("/srv/hermes/team/projects/example.yaml"); diagnostics.HasError() || got != "a: 1\n" || attribute(t, state, "id") != "/srv/hermes/team/projects/example.yaml" {
+		t.Fatalf("team file: content = %q, id = %q, diagnostics = %v", got, attribute(t, state, "id"), diagnostics)
+	}
+
+	skills := &SkillFileResource{client: client}
+	const named = "/srv/hermes/profiles/assistant/skills/vendor/a/SKILL.md"
+	const unnamed = "/srv/hermes/skills/vendor/a/SKILL.md"
+	if _, diagnostics = createResource(t, skills, map[string]tftypes.Value{"id": unknown(), "profile": text("assistant"), "path": text("a/SKILL.md"), "content": text("x")}); diagnostics.HasError() {
+		t.Fatalf("Create diagnostics: %v", diagnostics)
+	}
+	if _, diagnostics = createResource(t, skills, map[string]tftypes.Value{"id": unknown(), "profile": text("default"), "path": text("a/SKILL.md"), "content": text("y")}); diagnostics.HasError() {
+		t.Fatalf("Create diagnostics: %v", diagnostics)
+	}
+	if got, _ := fake.file(named); got != "x" {
+		t.Fatalf("named profile file = %q", got)
+	}
+	if got, _ := fake.file(unnamed); got != "y" {
+		t.Fatalf("default profile file = %q", got)
+	}
+	if _, exists := fake.file("/opt/data/team/projects/example.yaml"); exists {
+		t.Fatal("a file was written under the default data directory")
+	}
+}
+
+func TestDataDirDefault(t *testing.T) {
+	_, client := newFakeHermes(t)
+	if client.DataDir() != "/opt/data" {
+		t.Fatalf("default data dir = %q", client.DataDir())
+	}
+	client.SetDataDir(" ")
+	if client.DataDir() != "/opt/data" {
+		t.Fatalf("blank data dir = %q, want the default", client.DataDir())
+	}
+}
+
+func TestSkillFileImport(t *testing.T) {
+	fake, client := newFakeHermes(t)
+	instance := &SkillFileResource{client: client}
+	const target = "/opt/data/profiles/assistant/skills/vendor/team/review/SKILL.md"
+	fake.setFile(target, "from hermes")
+
+	imported, diagnostics := importResource(t, instance, "assistant:team/review/SKILL.md")
+	if diagnostics.HasError() || attribute(t, imported, "profile") != "assistant" || attribute(t, imported, "path") != "team/review/SKILL.md" || attribute(t, imported, "id") != target {
+		t.Fatalf("import state: profile = %q, path = %q, id = %q, diagnostics = %v", attribute(t, imported, "profile"), attribute(t, imported, "path"), attribute(t, imported, "id"), diagnostics)
+	}
+	state, removed, diagnostics := readResource(instance, imported)
+	if diagnostics.HasError() || removed || attribute(t, state, "content") != "from hermes" {
+		t.Fatalf("Read after import: content = %q, removed = %v, diagnostics = %v", attribute(t, state, "content"), removed, diagnostics)
+	}
+	for _, invalid := range []string{"", "assistant", "assistant:", "assistant:../x", "Assistant:a.md", ":a.md", "assistant:/etc/passwd"} {
+		if _, diagnostics = importResource(t, instance, invalid); !diagnostics.HasError() {
+			t.Fatalf("import of %q succeeded, want an error", invalid)
+		}
+	}
+}
+
+func TestTeamFileImport(t *testing.T) {
+	fake, client := newFakeHermes(t)
+	instance := &TeamFileResource{client: client}
+	const target = "/opt/data/team/projects/example.yaml"
+	fake.setFile(target, "name: imported\n")
+
+	imported, diagnostics := importResource(t, instance, "projects/example.yaml")
+	if diagnostics.HasError() || attribute(t, imported, "path") != "projects/example.yaml" || attribute(t, imported, "id") != target {
+		t.Fatalf("import state: path = %q, id = %q, diagnostics = %v", attribute(t, imported, "path"), attribute(t, imported, "id"), diagnostics)
+	}
+	state, removed, diagnostics := readResource(instance, imported)
+	if diagnostics.HasError() || removed || attribute(t, state, "content") != "name: imported\n" {
+		t.Fatalf("Read after import: content = %q, removed = %v, diagnostics = %v", attribute(t, state, "content"), removed, diagnostics)
+	}
+	for _, invalid := range []string{"", ".", "../x", "/etc/passwd"} {
+		if _, diagnostics = importResource(t, instance, invalid); !diagnostics.HasError() {
+			t.Fatalf("import of %q succeeded, want an error", invalid)
 		}
 	}
 }

@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strings"
 
+	fwpath "github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
@@ -65,7 +66,7 @@ func (r *SkillFileResource) Configure(_ context.Context, req resource.ConfigureR
 
 var profileNamePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
 
-func skillFilePath(profile, rel string) (string, error) {
+func skillFilePath(dataDir, profile, rel string) (string, error) {
 	if !profileNamePattern.MatchString(profile) {
 		return "", fmt.Errorf("invalid profile %q", profile)
 	}
@@ -73,7 +74,7 @@ func skillFilePath(profile, rel string) (string, error) {
 	if rel == "" || path.IsAbs(rel) || clean == "." || clean == ".." || strings.HasPrefix(clean, "../") {
 		return "", fmt.Errorf("path %q must be relative and stay below skills/vendor", rel)
 	}
-	home := "/opt/data"
+	home := dataDir
 	if profile != "default" {
 		home += "/profiles/" + profile
 	}
@@ -81,7 +82,7 @@ func skillFilePath(profile, rel string) (string, error) {
 }
 
 func (r *SkillFileResource) write(ctx context.Context, plan *skillFileModel) error {
-	full, err := skillFilePath(plan.Profile.ValueString(), plan.Path.ValueString())
+	full, err := skillFilePath(r.client.DataDir(), plan.Profile.ValueString(), plan.Path.ValueString())
 	if err != nil {
 		return err
 	}
@@ -111,12 +112,13 @@ func (r *SkillFileResource) Read(ctx context.Context, req resource.ReadRequest, 
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	full, err := skillFilePath(state.Profile.ValueString(), state.Path.ValueString())
+	full, err := skillFilePath(r.client.DataDir(), state.Profile.ValueString(), state.Path.ValueString())
 	if err == nil {
 		var text string
 		text, err = r.client.ReadFile(ctx, full)
 		if err == nil {
 			state.Content = types.StringValue(text)
+			state.ID = types.StringValue(full)
 			resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 			return
 		}
@@ -147,11 +149,28 @@ func (r *SkillFileResource) Delete(ctx context.Context, req resource.DeleteReque
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	full, err := skillFilePath(state.Profile.ValueString(), state.Path.ValueString())
+	full, err := skillFilePath(r.client.DataDir(), state.Profile.ValueString(), state.Path.ValueString())
 	if err == nil {
 		err = r.client.DeleteFile(ctx, full)
 	}
 	if err != nil && !hermes.IsNotFound(err) {
 		resp.Diagnostics.AddError("Unable to delete skill file", err.Error())
 	}
+}
+
+// ImportState takes <profile>:<path below skills/vendor>; Read then loads the content.
+func (r *SkillFileResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	profile, rel, ok := strings.Cut(req.ID, ":")
+	if !ok {
+		resp.Diagnostics.AddError("Invalid import ID", "Use <profile>:<path below skills/vendor>.")
+		return
+	}
+	full, err := skillFilePath(r.client.DataDir(), profile, rel)
+	if err != nil {
+		resp.Diagnostics.AddError("Invalid import ID", err.Error())
+		return
+	}
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, fwpath.Root("id"), full)...)
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, fwpath.Root("profile"), profile)...)
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, fwpath.Root("path"), rel)...)
 }

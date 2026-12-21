@@ -31,7 +31,7 @@ func TestSchemaContract(t *testing.T) {
 	if diagnostics := response.Schema.ValidateImplementation(context.Background()); diagnostics.HasError() {
 		t.Fatalf("schema validation diagnostics: %v", diagnostics)
 	}
-	for _, name := range []string{"id", "profile", "name", "description", "events", "prompt", "skills", "deliver", "deliver_only", "signature", "secret_env", "enabled", "url"} {
+	for _, name := range []string{"id", "profile", "name", "description", "events", "prompt", "script", "skills", "deliver", "deliver_chat_id", "deliver_only", "signature", "secret_env", "enabled", "url"} {
 		if _, ok := response.Schema.Attributes[name]; !ok {
 			t.Fatalf("webhook schema is missing %q", name)
 		}
@@ -92,6 +92,59 @@ func TestWebhookLifecycle(t *testing.T) {
 	}
 	if _, removed, diagnostics = readResource(instance, state); diagnostics.HasError() || !removed {
 		t.Fatalf("Read of a missing webhook: removed = %v, diagnostics = %v", removed, diagnostics)
+	}
+}
+
+func TestWebhookScriptAndChatTarget(t *testing.T) {
+	t.Setenv(secretVariable, "a-secret")
+	fake, client := newFakeHermes(t, true)
+	instance := &Resource{client: client}
+
+	state, diagnostics := createResource(t, instance, plan(map[string]tftypes.Value{"script": text("  /opt/scripts/triage.sh\n"), "deliver": text("telegram"), "deliver_chat_id": text("-100123")}))
+	if diagnostics.HasError() {
+		t.Fatalf("Create diagnostics: %v", diagnostics)
+	}
+	stored := fake.webhook("deploys")
+	if stored == nil || stored.Script != "/opt/scripts/triage.sh" || stored.ChatID != "-100123" {
+		t.Fatalf("stored webhook = %#v", stored)
+	}
+	if got := attribute(t, state, "script"); got != "  /opt/scripts/triage.sh\n" {
+		t.Fatalf("script in state = %q, want the configured text (Hermes strips it)", got)
+	}
+	if got := attribute(t, state, "deliver_chat_id"); got != "-100123" {
+		t.Fatalf("deliver_chat_id in state = %q", got)
+	}
+
+	state, removed, diagnostics := readResource(instance, state)
+	if diagnostics.HasError() || removed || attribute(t, state, "script") != "  /opt/scripts/triage.sh\n" || attribute(t, state, "deliver_chat_id") != "-100123" {
+		t.Fatalf("Read: script = %q, chat id = %q, removed = %v, diagnostics = %v", attribute(t, state, "script"), attribute(t, state, "deliver_chat_id"), removed, diagnostics)
+	}
+
+	fake.setScript("deploys", "/opt/scripts/other.sh")
+	state, _, diagnostics = readResource(instance, state)
+	if diagnostics.HasError() || attribute(t, state, "script") != "/opt/scripts/other.sh" {
+		t.Fatalf("Read of a changed script: script = %q, diagnostics = %v", attribute(t, state, "script"), diagnostics)
+	}
+}
+
+func TestWebhookWithoutScriptShowsNoDiff(t *testing.T) {
+	t.Setenv(secretVariable, "a-secret")
+	fake, client := newFakeHermes(t, true)
+	instance := &Resource{client: client}
+
+	state, diagnostics := createResource(t, instance, plan(nil))
+	if diagnostics.HasError() {
+		t.Fatalf("Create diagnostics: %v", diagnostics)
+	}
+	if stored := fake.webhook("deploys"); stored == nil || stored.Script != "" || stored.ChatID != "" {
+		t.Fatalf("stored webhook = %#v, want no script and no chat target", stored)
+	}
+	state, _, diagnostics = readResource(instance, state)
+	var script, chatID types.String
+	state.GetAttribute(context.Background(), fwpath.Root("script"), &script)
+	state.GetAttribute(context.Background(), fwpath.Root("deliver_chat_id"), &chatID)
+	if diagnostics.HasError() || !script.IsNull() || !chatID.IsNull() {
+		t.Fatalf("omitted script = %v, chat id = %v, diagnostics = %v; want both null", script, chatID, diagnostics)
 	}
 }
 
@@ -156,19 +209,21 @@ func list(values ...string) tftypes.Value {
 // computed values unknown, optional values null unless overridden.
 func plan(overrides map[string]tftypes.Value) map[string]tftypes.Value {
 	values := map[string]tftypes.Value{
-		"id":           tftypes.NewValue(tftypes.String, tftypes.UnknownValue),
-		"profile":      text("assistant"),
-		"name":         text("deploys"),
-		"description":  tftypes.NewValue(tftypes.String, tftypes.UnknownValue),
-		"events":       tftypes.NewValue(tftypes.List{ElementType: tftypes.String}, nil),
-		"prompt":       tftypes.NewValue(tftypes.String, nil),
-		"skills":       tftypes.NewValue(tftypes.List{ElementType: tftypes.String}, nil),
-		"deliver":      text("log"),
-		"deliver_only": tftypes.NewValue(tftypes.Bool, false),
-		"signature":    tftypes.NewValue(tftypes.String, tftypes.UnknownValue),
-		"secret_env":   text(secretVariable),
-		"enabled":      tftypes.NewValue(tftypes.Bool, true),
-		"url":          tftypes.NewValue(tftypes.String, tftypes.UnknownValue),
+		"id":              tftypes.NewValue(tftypes.String, tftypes.UnknownValue),
+		"profile":         text("assistant"),
+		"name":            text("deploys"),
+		"description":     tftypes.NewValue(tftypes.String, tftypes.UnknownValue),
+		"events":          tftypes.NewValue(tftypes.List{ElementType: tftypes.String}, nil),
+		"prompt":          tftypes.NewValue(tftypes.String, nil),
+		"script":          tftypes.NewValue(tftypes.String, nil),
+		"skills":          tftypes.NewValue(tftypes.List{ElementType: tftypes.String}, nil),
+		"deliver":         text("log"),
+		"deliver_chat_id": tftypes.NewValue(tftypes.String, nil),
+		"deliver_only":    tftypes.NewValue(tftypes.Bool, false),
+		"signature":       tftypes.NewValue(tftypes.String, tftypes.UnknownValue),
+		"secret_env":      text(secretVariable),
+		"enabled":         tftypes.NewValue(tftypes.Bool, true),
+		"url":             tftypes.NewValue(tftypes.String, tftypes.UnknownValue),
 	}
 	for name, value := range overrides {
 		values[name] = value
@@ -241,6 +296,7 @@ type storedWebhook struct {
 	Description string   `json:"description"`
 	Events      []string `json:"events"`
 	Prompt      string   `json:"prompt"`
+	Script      string   `json:"script"`
 	Skills      []string `json:"skills"`
 	Deliver     string   `json:"deliver"`
 	DeliverOnly bool     `json:"deliver_only"`
@@ -248,6 +304,9 @@ type storedWebhook struct {
 	Signature   string   `json:"signature"`
 	Enabled     bool     `json:"enabled"`
 	URL         string   `json:"url"`
+
+	// ChatID is what Hermes stores as deliver_extra; it never appears in a response.
+	ChatID string `json:"deliver_chat_id,omitempty"`
 }
 
 // fakeHermes is an in-memory stand-in for the dashboard webhook routes. Like
@@ -283,6 +342,12 @@ func (f *fakeHermes) webhook(name string) *storedWebhook {
 	return &copied
 }
 
+func (f *fakeHermes) setScript(name, script string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.webhooks[name].Script = script
+}
+
 func (f *fakeHermes) posts() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -302,6 +367,7 @@ func (f *fakeHermes) serve(w http.ResponseWriter, r *http.Request) {
 		for _, stored := range f.webhooks {
 			redacted := *stored
 			redacted.Secret = ""
+			redacted.ChatID = ""
 			subscriptions = append(subscriptions, redacted)
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"enabled": f.enabled, "subscriptions": subscriptions})
@@ -321,10 +387,13 @@ func (f *fakeHermes) serve(w http.ResponseWriter, r *http.Request) {
 				body.Signature = previous.Signature
 			}
 		}
+		body.Script = strings.TrimSpace(body.Script)
 		body.Enabled = true
 		body.URL = "https://hermes.example.com/webhooks/" + body.Name
 		f.webhooks[body.Name] = &body
-		writeJSON(w, http.StatusOK, body)
+		reply := body
+		reply.ChatID = ""
+		writeJSON(w, http.StatusOK, reply)
 	case strings.HasSuffix(name, "/enabled") && r.Method == http.MethodPut:
 		stored, ok := f.webhooks[strings.TrimSuffix(name, "/enabled")]
 		var body struct {

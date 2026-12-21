@@ -43,23 +43,27 @@ None has been run against a live Hermes.
 | `PUT /api/skills/lock` | `locked` on `hermes_skill` |
 | `PUT /api/profiles/{name}/model` | `model`, `model_provider` on `hermes_profile` |
 | `PUT /api/tools/toolsets/{name}/provider`, `.../model` | `backend_provider`, `model` on `hermes_toolset` |
-| `inspected_sha` on plugin install | `inspected_sha` on `hermes_plugin` |
+| `inspected_sha`, `capability_consent` on plugin install | `inspected_sha`, `capability_consent_sha`, `capability_consent_hash` on `hermes_plugin` |
+| `/api/memory/providers/{name}/config` | `hermes_memory_provider_config` |
+| `/api/model/set` with scope `auxiliary` | `hermes_model_assignment` (already covered auxiliary slots) |
+| Profile create `mirror_credentials`, `share_auth` | on `hermes_profile` |
+| Delegation route keys `request_overrides`, `fallback_providers` | `request_overrides_json`, `fallback_providers_json` on `hermes_delegation_routing` |
+| Webhook `script`, `deliver_chat_id` | on `hermes_webhook` |
+| `/api/tools/toolsets/{name}/env` | `hermes_env_var` (same `.env` file) |
+| `/api/messaging/catalog/{name}/install` | `hermes_plugin` with `catalog_name` (a catalog platform is a catalog plugin) |
 
 ## Still not managed, and why
 
 | Hermes surface | Reason |
 | --- | --- |
-| `/api/memory/providers/{name}/config`, `/setup` | values can be secrets and setup runs code |
-| `/api/tools/toolsets/{name}/env`, post-setup | secrets; post-setup starts a Hermes-side action |
-| Plugin `capability_consent` | needs a hash from the interactive review dialog |
+| `/api/memory/providers/{name}/setup`, toolset post-setup | run installers and shell commands |
 | `/api/mcp/catalog/install` | Hermes answers 410: the MCP catalog was removed |
-| `/api/messaging/catalog/{name}/install` | installs third-party code and has no uninstall route |
 | SSH, Cloud and OAuth gateway connections | need an interactive sign-in |
 | OAuth and env-seeded credential pool entries | interactive, or re-created by Hermes from their source |
-| Delegation route keys `request_overrides`, `fallback_providers`, backend-declared keys | shapes are not fixed by Hermes; a managed block drops them |
-| `/api/model/auxiliary` | not built |
-| Profile create options `mirror_credentials`, `share_auth` | not built |
-| Webhook `script` and per-webhook chat target | run code or need a chat id lookup |
+| Deleting a custom skill | Hermes has no route that deletes a locally created skill |
+| Plugin inspection (sha and capability hash) | no HTTP route; copy both from the review in Hermes |
+| Auxiliary `reasoning_effort` on a model assignment | not built |
+| Backend-declared delegation route keys | shapes are defined by each backend plugin |
 
 ## Deliberately outside a Terraform provider
 

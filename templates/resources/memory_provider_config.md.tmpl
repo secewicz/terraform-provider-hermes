@@ -1,0 +1,65 @@
+---
+page_title: "{{.Name}} {{.Type}} - {{.RenderedProviderName}}"
+subcategory: "Settings"
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# `hermes_memory_provider_config` Resource
+
+Manages the settings of one memory provider of one Hermes profile, such as the
+endpoint and API key of an external memory service. `hermes_memory_provider`
+only selects the provider.
+
+## Example Usage
+
+{{tffile "examples/resources/memory_provider_config/example_1.tf"}}
+
+The provider's fields are declared by the provider itself. Keys under `values`
+must be non-secret fields and keys under `secret_env` must be secret fields;
+the apply fails before any write if a key is not a field of the provider or is
+in the wrong map. Hermes validates the values, for example numbers and options,
+and the apply fails with its message.
+
+Secrets are read from the environment variable named in `secret_env` while
+Terraform applies, sent to Hermes, and never written to state or the plan.
+Hermes keeps them in the `.env` file of the profile and reports only whether a
+secret is set, never its value. Terraform cannot see a secret, so it cannot
+notice that the secret behind an environment variable was rotated. Change
+`value_version` to send the secrets again. A change to `values` alone does not
+send them again.
+
+## What Hermes does on a write
+
+Saving writes the plain settings to the provider's configuration, stores each
+submitted secret, and then makes the provider the active memory provider of the
+profile. Hermes refuses the call with its own message when the provider is
+unknown or not ready (for example a required field is missing or a dependency
+is not installed). Hermes writes the settings before it checks readiness, so a
+refused apply can leave the new settings in place. The route does not restart
+the gateway.
+
+## Limits
+
+- Read compares the keys listed in `values` only, using the value Hermes
+  reports as a string (`true` or `false` for a boolean, the number without a
+  trailing zero). Write values the way Hermes reports them, or the plan shows a
+  diff. Settings you do not list are not read and cannot drift.
+- Read cannot compare a secret. When Hermes reports a secret listed in
+  `secret_env` as not set, Read sets `value_version` to the marker
+  `secret-not-set-in-hermes`, so the next apply sends the secrets again.
+- Hermes has no route that clears a provider's settings or deactivates it.
+  Removing a key from `values` or `secret_env` leaves its stored value in
+  Hermes, and destroying the resource only removes it from state, with a
+  warning. Use `hermes_memory_provider` to change the active provider.
+- The provider's setup action (`POST /api/memory/providers/{name}/setup`)
+  installs dependencies with package managers and runs install commands that
+  the provider's manifest declares. This resource never calls it. Install the
+  provider's dependencies outside Terraform.
+- A secret field that has no environment key in Hermes is accepted but stored
+  nowhere by Hermes; the provider cannot detect this.
+
+Import with `terraform import hermes_memory_provider_config.honcho assistant:honcho`,
+then set `values`, `secret_env` and `value_version`. The next apply sends them.
+
+{{ .SchemaMarkdown | trimspace }}

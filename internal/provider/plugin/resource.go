@@ -19,28 +19,32 @@ var (
 	pluginNamePattern    = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,127}$`)
 	pluginCatalogPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
 	pluginSHA125Pattern  = regexp.MustCompile(`^[0-9a-fA-F]{40}$`)
+	consentSHAPattern    = regexp.MustCompile(`^[0-9a-f]{40}$`)
+	consentHashPattern   = regexp.MustCompile(`^[0-9a-f]{64}$`)
 )
 
 type resourceModel struct {
-	ID                   types.String `tfsdk:"id"`
-	Identifier           types.String `tfsdk:"identifier"`
-	CatalogName          types.String `tfsdk:"catalog_name"`
-	Ref                  types.String `tfsdk:"ref"`
-	InspectedSHA         types.String `tfsdk:"inspected_sha"`
-	Force                types.Bool   `tfsdk:"force"`
-	Enabled              types.Bool   `tfsdk:"enabled"`
-	Name                 types.String `tfsdk:"name"`
-	Version              types.String `tfsdk:"version"`
-	Description          types.String `tfsdk:"description"`
-	Source               types.String `tfsdk:"source"`
-	RuntimeStatus        types.String `tfsdk:"runtime_status"`
-	HasDashboardManifest types.Bool   `tfsdk:"has_dashboard_manifest"`
-	CanRemove            types.Bool   `tfsdk:"can_remove"`
-	CanUpdateGit         types.Bool   `tfsdk:"can_update_git"`
-	AuthRequired         types.Bool   `tfsdk:"auth_required"`
-	AuthCommand          types.String `tfsdk:"auth_command"`
-	UserHidden           types.Bool   `tfsdk:"user_hidden"`
-	RemovedReason        types.String `tfsdk:"removed_reason"`
+	ID                    types.String `tfsdk:"id"`
+	Identifier            types.String `tfsdk:"identifier"`
+	CatalogName           types.String `tfsdk:"catalog_name"`
+	Ref                   types.String `tfsdk:"ref"`
+	InspectedSHA          types.String `tfsdk:"inspected_sha"`
+	CapabilityConsentSHA  types.String `tfsdk:"capability_consent_sha"`
+	CapabilityConsentHash types.String `tfsdk:"capability_consent_hash"`
+	Force                 types.Bool   `tfsdk:"force"`
+	Enabled               types.Bool   `tfsdk:"enabled"`
+	Name                  types.String `tfsdk:"name"`
+	Version               types.String `tfsdk:"version"`
+	Description           types.String `tfsdk:"description"`
+	Source                types.String `tfsdk:"source"`
+	RuntimeStatus         types.String `tfsdk:"runtime_status"`
+	HasDashboardManifest  types.Bool   `tfsdk:"has_dashboard_manifest"`
+	CanRemove             types.Bool   `tfsdk:"can_remove"`
+	CanUpdateGit          types.Bool   `tfsdk:"can_update_git"`
+	AuthRequired          types.Bool   `tfsdk:"auth_required"`
+	AuthCommand           types.String `tfsdk:"auth_command"`
+	UserHidden            types.Bool   `tfsdk:"user_hidden"`
+	RemovedReason         types.String `tfsdk:"removed_reason"`
 }
 
 // Resource owns a user-installed or explicitly selected Hermes agent plugin.
@@ -110,12 +114,13 @@ func (r *Resource) Create(ctx context.Context, request resource.CreateRequest, r
 		return
 	}
 	result, err := r.client.InstallAgentPlugin(ctx, hermes.AgentPluginInstallRequest{
-		Identifier:   stringValue(plan.Identifier),
-		Force:        boolValue(plan.Force),
-		Enable:       boolValue(plan.Enabled),
-		CatalogName:  stringValue(plan.CatalogName),
-		Ref:          stringValue(plan.Ref),
-		InspectedSHA: stringValue(plan.InspectedSHA),
+		Identifier:        stringValue(plan.Identifier),
+		Force:             boolValue(plan.Force),
+		Enable:            boolValue(plan.Enabled),
+		CatalogName:       stringValue(plan.CatalogName),
+		Ref:               stringValue(plan.Ref),
+		InspectedSHA:      stringValue(plan.InspectedSHA),
+		CapabilityConsent: capabilityConsent(plan),
 	})
 	if err != nil {
 		response.Diagnostics.AddError("Unable to install Hermes plugin", err.Error())
@@ -246,7 +251,7 @@ func (r *Resource) readIntoState(ctx context.Context, name string, state *tfsdk.
 }
 
 func validateConfig(config resourceModel) error {
-	if config.Identifier.IsUnknown() || config.CatalogName.IsUnknown() || config.Ref.IsUnknown() || config.InspectedSHA.IsUnknown() || config.Force.IsUnknown() || config.Enabled.IsUnknown() {
+	if config.Identifier.IsUnknown() || config.CatalogName.IsUnknown() || config.Ref.IsUnknown() || config.InspectedSHA.IsUnknown() || config.CapabilityConsentSHA.IsUnknown() || config.CapabilityConsentHash.IsUnknown() || config.Force.IsUnknown() || config.Enabled.IsUnknown() {
 		return nil
 	}
 	identifier := stringValue(config.Identifier)
@@ -273,6 +278,16 @@ func validateConfig(config resourceModel) error {
 	if inspected != "" && catalogName == "" {
 		return fmt.Errorf("inspected_sha is only supported with catalog_name; custom sources are pinned by ref")
 	}
+	consentSHA, consentHash := stringValue(config.CapabilityConsentSHA), stringValue(config.CapabilityConsentHash)
+	if config.CapabilityConsentSHA.IsNull() != config.CapabilityConsentHash.IsNull() {
+		return fmt.Errorf("capability_consent_sha and capability_consent_hash must be set together")
+	}
+	if !config.CapabilityConsentSHA.IsNull() && !consentSHAPattern.MatchString(consentSHA) {
+		return fmt.Errorf("capability_consent_sha must be a full 40-character lowercase hexadecimal commit SHA")
+	}
+	if !config.CapabilityConsentHash.IsNull() && !consentHashPattern.MatchString(consentHash) {
+		return fmt.Errorf("capability_consent_hash must be a 64-character lowercase hexadecimal SHA-256 digest")
+	}
 	if identifier != "" && ref == "" {
 		return fmt.Errorf("ref is required for custom plugin sources so the installation is deterministic")
 	}
@@ -280,6 +295,15 @@ func validateConfig(config resourceModel) error {
 		return fmt.Errorf("ref cannot be combined with catalog_name; the catalog pin is selected by Hermes")
 	}
 	return nil
+}
+
+// capabilityConsent returns the reviewed disclosure to send with the install,
+// or nil when the configuration carries none (Hermes then does not check one).
+func capabilityConsent(model resourceModel) *hermes.PluginCapabilityConsent {
+	if model.CapabilityConsentSHA.IsNull() || model.CapabilityConsentSHA.IsUnknown() {
+		return nil
+	}
+	return &hermes.PluginCapabilityConsent{SHA: stringValue(model.CapabilityConsentSHA), Hash: stringValue(model.CapabilityConsentHash)}
 }
 
 func validPluginIdentifier(identifier string) bool {

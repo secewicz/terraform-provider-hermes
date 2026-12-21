@@ -2,7 +2,7 @@
 page_title: "hermes_memory_provider Resource - hermes"
 subcategory: "Settings"
 description: |-
-  Selects the memory provider a Hermes profile uses. Destroying it switches the profile back to the built-in memory store. Provider settings and credentials are not managed.
+  Selects the memory provider a Hermes profile uses. Destroying it switches the profile back to the built-in memory store. Provider settings are managed by hermes_memory_provider_config.
 ---
 
 # `hermes_memory_provider` Resource
@@ -26,9 +26,9 @@ not ready, and the apply then fails with that message: configure the provider
 in Hermes first.
 
 Only the choice of provider is managed. The provider's own settings and
-credentials (`/api/memory/providers/{name}/config` and `/setup`) can hold
-secrets and run setup steps, so this resource never reads or writes them. It
-never calls the route that erases stored memories either. Destroying the
+secrets are managed with `hermes_memory_provider_config`. Its setup route runs
+install steps, so no resource calls it. This resource never calls the route
+that erases stored memories either. Destroying the
 resource selects the built-in store again; it does not delete memories.
 
 There is one resource per profile. Import with the profile name:

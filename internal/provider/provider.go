@@ -4,14 +4,17 @@ import (
 	"context"
 	"fmt"
 	"os"
+	pathpkg "path"
 	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/provider"
 	"github.com/hashicorp/terraform-plugin-framework/provider/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/secewicz/terraform-provider-hermes/internal/hermes"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/content"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/credential"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/cron"
@@ -22,6 +25,7 @@ import (
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/hook"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/instancesettings"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/mcp"
+	"github.com/secewicz/terraform-provider-hermes/internal/provider/memoryproviderconfig"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/messaging"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/moa"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/model"
@@ -41,6 +45,7 @@ const (
 	envEndpoint     = "HERMES_DASHBOARD_URL"
 	envUsername     = "HERMES_DASHBOARD_USERNAME"
 	envPassword     = "HERMES_DASHBOARD_PASSWORD"
+	envDataDir      = "HERMES_DATA_DIR"
 )
 
 type Provider struct {
@@ -51,6 +56,7 @@ type providerConfig struct {
 	Endpoint types.String `tfsdk:"endpoint"`
 	Username types.String `tfsdk:"username"`
 	Password types.String `tfsdk:"password"`
+	DataDir  types.String `tfsdk:"data_dir"`
 }
 
 func New(version string) func() provider.Provider {
@@ -88,11 +94,22 @@ func (p *Provider) Configure(ctx context.Context, request provider.ConfigureRequ
 		return
 	}
 
+	dataDir, ok := configuredString(config.DataDir, envDataDir, hermes.DefaultDataDir, &response.Diagnostics)
+	if !ok {
+		return
+	}
+	if err := validateDataDir(dataDir); err != nil {
+		response.Diagnostics.AddAttributeError(path.Root("data_dir"), "Invalid Hermes data directory", err.Error())
+		return
+	}
+
 	client, err := NewClientWithVersion(endpoint, username, password, p.version)
 	if err != nil {
 		response.Diagnostics.AddError("Invalid Hermes provider configuration", err.Error())
 		return
 	}
+
+	client.SetDataDir(dataDir)
 
 	response.ResourceData = client
 	response.DataSourceData = client
@@ -127,6 +144,7 @@ func (p *Provider) Resources(_ context.Context) []func() resource.Resource {
 		envvar.NewResource,
 		credential.NewResource,
 		hook.NewResource,
+		memoryproviderconfig.NewResource,
 	}
 }
 
@@ -150,6 +168,11 @@ func providerSchema() schema.Schema {
 				Description:         "Username for Hermes' optional machine-friendly basic dashboard provider.",
 				MarkdownDescription: "Username for Hermes' optional machine-friendly basic dashboard provider.",
 			},
+			"data_dir": schema.StringAttribute{
+				Optional:            true,
+				Description:         "Absolute path of the Hermes data directory on the Hermes host. hermes_team_file writes below its team directory and hermes_skill_file below its skills directory. Defaults to HERMES_DATA_DIR, then /opt/data.",
+				MarkdownDescription: "Absolute path of the Hermes data directory on the Hermes host. `hermes_team_file` writes below its `team` directory and `hermes_skill_file` below its `skills` directory. Defaults to `HERMES_DATA_DIR`, then `/opt/data`.",
+			},
 			"password": schema.StringAttribute{
 				Optional:            true,
 				Sensitive:           true,
@@ -160,6 +183,15 @@ func providerSchema() schema.Schema {
 		Description:         "Manages Hermes dashboard configuration through its authenticated REST API.",
 		MarkdownDescription: "Manages Hermes dashboard configuration through its authenticated REST API.",
 	}
+}
+
+// validateDataDir accepts an absolute, already clean directory other than the
+// filesystem root.
+func validateDataDir(dir string) error {
+	if !strings.HasPrefix(dir, "/") || dir == "/" || pathpkg.Clean(dir) != dir {
+		return fmt.Errorf("data_dir %q must be an absolute path without a trailing slash, dot segments or double slashes, and not the root", dir)
+	}
+	return nil
 }
 
 func configuredString(value types.String, envName, fallback string, diagnostics *diag.Diagnostics) (string, bool) {
