@@ -372,10 +372,9 @@ func TestToolsFilterLifecycle(t *testing.T) {
 }
 
 func TestReadDetectsToolsFilterDrift(t *testing.T) {
-	client := &fakeMCPClient{servers: []hermes.MCPServer{{
-		Name: "docs", Transport: "http", URL: "http://docs/mcp", Auth: "none", Enabled: true,
-		Tools: hermes.MCPToolsFilter{Include: []string{"search"}},
-	}}}
+	remote := hermes.MCPServer{Name: "docs", Transport: "http", URL: "http://docs/mcp", Auth: "none", Enabled: true}
+	remote.Tools = hermes.MCPToolsFilter{Include: []string{"search"}}
+	client := &fakeMCPClient{servers: []hermes.MCPServer{remote}}
 	instance := &Resource{client: client}
 	state := mcpState(t, resourceModel{
 		ID: types.StringValue("assistant:docs"), Profile: types.StringValue("assistant"), Name: types.StringValue("docs"),
