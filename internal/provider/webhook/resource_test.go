@@ -209,21 +209,21 @@ func list(values ...string) tftypes.Value {
 // computed values unknown, optional values null unless overridden.
 func plan(overrides map[string]tftypes.Value) map[string]tftypes.Value {
 	values := map[string]tftypes.Value{
-		"id":                        tftypes.NewValue(tftypes.String, tftypes.UnknownValue),
-		"profile":              text("assistant"),
-		"name":                    text("deploys"),
-		"description":      tftypes.NewValue(tftypes.String, tftypes.UnknownValue),
-		"events":                tftypes.NewValue(tftypes.List{ElementType: tftypes.String}, nil),
-		"prompt":                tftypes.NewValue(tftypes.String, nil),
-		"script":                tftypes.NewValue(tftypes.String, nil),
-		"skills":                tftypes.NewValue(tftypes.List{ElementType: tftypes.String}, nil),
-		"deliver":              text("log"),
+		"id":              tftypes.NewValue(tftypes.String, tftypes.UnknownValue),
+		"profile":         text("assistant"),
+		"name":            text("deploys"),
+		"description":     tftypes.NewValue(tftypes.String, tftypes.UnknownValue),
+		"events":          tftypes.NewValue(tftypes.List{ElementType: tftypes.String}, nil),
+		"prompt":          tftypes.NewValue(tftypes.String, nil),
+		"script":          tftypes.NewValue(tftypes.String, nil),
+		"skills":          tftypes.NewValue(tftypes.List{ElementType: tftypes.String}, nil),
+		"deliver":         text("log"),
 		"deliver_chat_id": tftypes.NewValue(tftypes.String, nil),
 		"deliver_only":    tftypes.NewValue(tftypes.Bool, false),
-		"signature":          tftypes.NewValue(tftypes.String, tftypes.UnknownValue),
-		"secret_env":        text(secretVariable),
-		"enabled":              tftypes.NewValue(tftypes.Bool, true),
-		"url":                      tftypes.NewValue(tftypes.String, tftypes.UnknownValue),
+		"signature":       tftypes.NewValue(tftypes.String, tftypes.UnknownValue),
+		"secret_env":      text(secretVariable),
+		"enabled":         tftypes.NewValue(tftypes.Bool, true),
+		"url":             tftypes.NewValue(tftypes.String, tftypes.UnknownValue),
 	}
 	for name, value := range overrides {
 		values[name] = value
