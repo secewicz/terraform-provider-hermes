@@ -1,7 +1,7 @@
 terraform {
   required_providers {
     hermes = {
-      source  = "stevenhansel/hermes"
+      source  = "secewicz/hermes"
       version = "~> 0.1"
     }
   }

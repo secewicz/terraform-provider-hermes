@@ -11,7 +11,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
-	"github.com/stevenhansel/terraform-provider-hermes/internal/hermes"
+	"github.com/secewicz/terraform-provider-hermes/internal/hermes"
 )
 
 // teamRoot is where shared reference files (projects, policies, routines) live.

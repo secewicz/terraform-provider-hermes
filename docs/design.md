@@ -2,9 +2,9 @@
 
 Status: proposed
 
-Canonical repository: `github.com/stevenhansel/terraform-provider-hermes`.
+Canonical repository: `github.com/secewicz/terraform-provider-hermes`.
 The published provider source address will be
-`registry.terraform.io/stevenhansel/hermes`.
+`registry.terraform.io/secewicz/hermes`.
 
 This document describes the boundary and design direction for
 `terraform-provider-hermes`. It is intentionally narrower than a full API

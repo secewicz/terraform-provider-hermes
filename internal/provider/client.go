@@ -1,6 +1,6 @@
 package provider
 
-import "github.com/stevenhansel/terraform-provider-hermes/internal/hermes"
+import "github.com/secewicz/terraform-provider-hermes/internal/hermes"
 
 // Client is retained as an alias while provider resources migrate to the
 // domain packages. The implementation belongs to internal/hermes so future

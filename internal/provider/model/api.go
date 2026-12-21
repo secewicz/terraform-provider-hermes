@@ -3,7 +3,7 @@ package model
 import (
 	"context"
 
-	"github.com/stevenhansel/terraform-provider-hermes/internal/hermes"
+	"github.com/secewicz/terraform-provider-hermes/internal/hermes"
 )
 
 // modelClient is deliberately narrow so resource tests can exercise drift

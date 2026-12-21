@@ -9,15 +9,15 @@ import (
 	frameworkproviderschema "github.com/hashicorp/terraform-plugin-framework/provider/schema"
 	frameworkresource "github.com/hashicorp/terraform-plugin-framework/resource"
 	frameworkresourceschema "github.com/hashicorp/terraform-plugin-framework/resource/schema"
-	"github.com/stevenhansel/terraform-provider-hermes/internal/provider/cron"
-	"github.com/stevenhansel/terraform-provider-hermes/internal/provider/custom"
-	"github.com/stevenhansel/terraform-provider-hermes/internal/provider/mcp"
-	"github.com/stevenhansel/terraform-provider-hermes/internal/provider/messaging"
-	"github.com/stevenhansel/terraform-provider-hermes/internal/provider/model"
-	"github.com/stevenhansel/terraform-provider-hermes/internal/provider/plugin"
-	"github.com/stevenhansel/terraform-provider-hermes/internal/provider/skill"
-	"github.com/stevenhansel/terraform-provider-hermes/internal/provider/skillinstallation"
-	"github.com/stevenhansel/terraform-provider-hermes/internal/provider/toolset"
+	"github.com/secewicz/terraform-provider-hermes/internal/provider/cron"
+	"github.com/secewicz/terraform-provider-hermes/internal/provider/custom"
+	"github.com/secewicz/terraform-provider-hermes/internal/provider/mcp"
+	"github.com/secewicz/terraform-provider-hermes/internal/provider/messaging"
+	"github.com/secewicz/terraform-provider-hermes/internal/provider/model"
+	"github.com/secewicz/terraform-provider-hermes/internal/provider/plugin"
+	"github.com/secewicz/terraform-provider-hermes/internal/provider/skill"
+	"github.com/secewicz/terraform-provider-hermes/internal/provider/skillinstallation"
+	"github.com/secewicz/terraform-provider-hermes/internal/provider/toolset"
 )
 
 func TestProviderMetadataAndResources(t *testing.T) {
@@ -30,8 +30,8 @@ func TestProviderMetadataAndResources(t *testing.T) {
 	}
 
 	resources := instance.Resources(context.Background())
-	if len(resources) != 10 {
-		t.Fatalf("registered resource count = %d, want model assignment, profile, custom provider, MCP, messaging, cron, plugin, skill, skill installation, and toolset", len(resources))
+	if len(resources) != 14 {
+		t.Fatalf("registered resource count = %d, want model assignment, profile, custom provider, MCP, messaging, cron, plugin, skill, skill installation, toolset, profile soul, custom skill, skill file, and team file", len(resources))
 	}
 	wantResources := map[string]bool{
 		"hermes_model_assignment":   false,
@@ -44,6 +44,10 @@ func TestProviderMetadataAndResources(t *testing.T) {
 		"hermes_skill":              false,
 		"hermes_skill_installation": false,
 		"hermes_toolset":            false,
+		"hermes_profile_soul":       false,
+		"hermes_custom_skill":       false,
+		"hermes_skill_file":         false,
+		"hermes_team_file":          false,
 	}
 	for _, factory := range resources {
 		var resourceMetadata frameworkresource.MetadataResponse

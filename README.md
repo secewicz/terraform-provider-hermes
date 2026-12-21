@@ -44,7 +44,7 @@ selects it as Hermes' main model:
 terraform {
   required_providers {
     hermes = {
-      source  = "stevenhansel/hermes"
+      source  = "secewicz/hermes"
       version = "0.1.0"
     }
   }
@@ -109,7 +109,7 @@ Repository ownership, resource boundaries, secret handling, and the planned
 commit sequence are documented in [`docs/design.md`](docs/design.md).
 
 For local OpenTofu development, use a development override for
-`registry.terraform.io/stevenhansel/hermes` pointing at this repository's
+`registry.terraform.io/secewicz/hermes` pointing at this repository's
 `bin` directory. The repository includes a helper that emits the CLI
 configuration:
 

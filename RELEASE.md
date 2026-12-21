@@ -1,14 +1,12 @@
 # Release checklist
 
 The provider name is `hermes`, its public source address is
-`registry.terraform.io/stevenhansel/hermes`, and the license is MPL-2.0. The
-local `origin` now points to the Registry-compatible GitHub URL
-`git@github.com:stevenhansel/terraform-provider-hermes.git`. The public
-repository still needs to be created or renamed there before the first push.
+`registry.terraform.io/secewicz/hermes`, and the license is MPL-2.0. The
+releases are published from `github.com/secewicz/terraform-provider-hermes`.
 
-The provider cannot be discovered by the public Registry until that GitHub
-repository is public and matches the required `terraform-provider-{NAME}`
-pattern. Mirrors must not publish releases.
+The public Registry discovers a provider only from a public GitHub repository
+that matches the `terraform-provider-{NAME}` pattern. Mirrors must not publish
+releases.
 
 ## Local validation
 
@@ -26,8 +24,7 @@ binary GPG signature for the SHA256SUMS file.
 
 ## First supported release
 
-Use `v0.1.0` only after the dedicated Hermes acceptance profile has passed and
-the public repository has been renamed. The tag must be a valid semantic
+Use `v0.1.0` only after the dedicated Hermes acceptance profile has passed. The tag must be a valid semantic
 version and must not collide with a branch name.
 
 The GitHub release must contain:
