@@ -20,7 +20,7 @@ func TestSchemaContract(t *testing.T) {
 	if diagnostics := response.Schema.ValidateImplementation(context.Background()); diagnostics.HasError() {
 		t.Fatalf("schema validation diagnostics: %v", diagnostics)
 	}
-	for _, name := range []string{"id", "profile", "name", "enabled", "description", "category", "usage", "provenance"} {
+	for _, name := range []string{"id", "profile", "name", "enabled", "locked", "description", "category", "usage", "provenance"} {
 		if _, ok := response.Schema.Attributes[name]; !ok {
 			t.Fatalf("skill schema is missing %q", name)
 		}
@@ -112,6 +112,17 @@ func TestResourceCreateUpdateAndDisabledRead(t *testing.T) {
 type fakeSkillClient struct {
 	skills      []hermes.Skill
 	lastEnabled *bool
+	lockCalls   int
+}
+
+func (f *fakeSkillClient) SetSkillLocked(_ context.Context, _ string, name string, locked bool) error {
+	f.lockCalls++
+	for index := range f.skills {
+		if f.skills[index].Name == name {
+			f.skills[index].Locked = locked
+		}
+	}
+	return nil
 }
 
 func (f *fakeSkillClient) ListSkills(context.Context, string) ([]hermes.Skill, error) {
@@ -149,6 +160,7 @@ func skillTerraformValue(model resourceModel) map[string]tftypes.Value {
 		"profile":     terraformString(model.Profile),
 		"name":        terraformString(model.Name),
 		"enabled":     terraformBool(model.Enabled),
+		"locked":      terraformBool(model.Locked),
 		"description": terraformString(model.Description),
 		"category":    terraformString(model.Category),
 		"usage":       terraformInt64(model.Usage),
@@ -175,4 +187,68 @@ func terraformInt64(value types.Int64) tftypes.Value {
 		return tftypes.NewValue(tftypes.Number, nil)
 	}
 	return tftypes.NewValue(tftypes.Number, value.ValueInt64())
+}
+
+func TestLockedLifecycle(t *testing.T) {
+	client := &fakeSkillClient{skills: []hermes.Skill{{Name: "morning-brief", Enabled: true, Provenance: "bundled"}}}
+	instance := &Resource{client: client}
+	plan := resourceModel{Profile: types.StringValue("assistant"), Name: types.StringValue("morning-brief"), Enabled: types.BoolValue(true), Locked: types.BoolValue(true)}
+	state := skillState(t, plan)
+	create := frameworkresource.CreateResponse{State: state}
+	instance.Create(context.Background(), frameworkresource.CreateRequest{Plan: tfsdk.Plan(state)}, &create)
+	if create.Diagnostics.HasError() {
+		t.Fatalf("Create diagnostics: %v", create.Diagnostics)
+	}
+	if client.lockCalls != 1 || !client.skills[0].Locked {
+		t.Fatalf("lock calls = %d, locked = %v, want one call that locks", client.lockCalls, client.skills[0].Locked)
+	}
+	var created resourceModel
+	create.Diagnostics.Append(create.State.Get(context.Background(), &created)...)
+	if create.Diagnostics.HasError() || !created.Locked.ValueBool() {
+		t.Fatalf("created state = %#v (%v)", created, create.Diagnostics)
+	}
+
+	// An unchanged lock sends nothing.
+	same := skillState(t, created)
+	update := frameworkresource.UpdateResponse{State: create.State}
+	instance.Update(context.Background(), frameworkresource.UpdateRequest{Plan: tfsdk.Plan(same), State: create.State}, &update)
+	if update.Diagnostics.HasError() || client.lockCalls != 1 {
+		t.Fatalf("lock calls = %d after a no-op update (%v), want 1", client.lockCalls, update.Diagnostics)
+	}
+
+	// Unlocking sends one call.
+	next := created
+	next.Locked = types.BoolValue(false)
+	nextState := skillState(t, next)
+	instance.Update(context.Background(), frameworkresource.UpdateRequest{Plan: tfsdk.Plan(nextState), State: update.State}, &update)
+	if update.Diagnostics.HasError() || client.lockCalls != 2 || client.skills[0].Locked {
+		t.Fatalf("lock calls = %d, locked = %v (%v), want an unlock", client.lockCalls, client.skills[0].Locked, update.Diagnostics)
+	}
+
+	// Drift: someone locks it again outside Terraform; Read reports it.
+	client.skills[0].Locked = true
+	read := frameworkresource.ReadResponse{State: update.State}
+	instance.Read(context.Background(), frameworkresource.ReadRequest{State: update.State}, &read)
+	var drifted resourceModel
+	read.Diagnostics.Append(read.State.Get(context.Background(), &drifted)...)
+	if read.Diagnostics.HasError() || !drifted.Locked.ValueBool() {
+		t.Fatalf("read state = %#v (%v), want locked drift", drifted, read.Diagnostics)
+	}
+}
+
+func TestOmittedLockStaysNull(t *testing.T) {
+	client := &fakeSkillClient{skills: []hermes.Skill{{Name: "morning-brief", Enabled: true, Locked: true}}}
+	instance := &Resource{client: client}
+	plan := resourceModel{Profile: types.StringValue("assistant"), Name: types.StringValue("morning-brief"), Enabled: types.BoolValue(true)}
+	state := skillState(t, plan)
+	create := frameworkresource.CreateResponse{State: state}
+	instance.Create(context.Background(), frameworkresource.CreateRequest{Plan: tfsdk.Plan(state)}, &create)
+	if create.Diagnostics.HasError() {
+		t.Fatalf("Create diagnostics: %v", create.Diagnostics)
+	}
+	var created resourceModel
+	create.Diagnostics.Append(create.State.Get(context.Background(), &created)...)
+	if create.Diagnostics.HasError() || !created.Locked.IsNull() || client.lockCalls != 0 {
+		t.Fatalf("created state = %#v, lock calls = %d, want a null lock and no lock call", created, client.lockCalls)
+	}
 }

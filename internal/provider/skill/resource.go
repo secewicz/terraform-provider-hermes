@@ -25,6 +25,7 @@ type resourceModel struct {
 	Profile     types.String `tfsdk:"profile"`
 	Name        types.String `tfsdk:"name"`
 	Enabled     types.Bool   `tfsdk:"enabled"`
+	Locked      types.Bool   `tfsdk:"locked"`
 	Description types.String `tfsdk:"description"`
 	Category    types.String `tfsdk:"category"`
 	Usage       types.Int64  `tfsdk:"usage"`
@@ -114,6 +115,12 @@ func (r *Resource) Create(ctx context.Context, request resource.CreateRequest, r
 		response.Diagnostics.AddError("Unable to update Hermes skill", err.Error())
 		return
 	}
+	if !plan.Locked.IsNull() && !plan.Locked.IsUnknown() {
+		if err := r.client.SetSkillLocked(ctx, profile, name, plan.Locked.ValueBool()); err != nil {
+			response.Diagnostics.AddError("Unable to set Hermes skill lock", err.Error())
+			return
+		}
+	}
 	response.Diagnostics.Append(response.State.Set(ctx, &plan)...)
 	if response.Diagnostics.HasError() {
 		return
@@ -165,6 +172,14 @@ func (r *Resource) Update(ctx context.Context, request resource.UpdateRequest, r
 			return
 		}
 	}
+	if !plan.Locked.IsNull() && !plan.Locked.IsUnknown() &&
+		(state.Locked.IsNull() || state.Locked.IsUnknown() || plan.Locked.ValueBool() != state.Locked.ValueBool()) {
+		if err := r.client.SetSkillLocked(ctx, profile, name, plan.Locked.ValueBool()); err != nil {
+			response.Diagnostics.AddError("Unable to set Hermes skill lock", err.Error())
+			return
+		}
+	}
+	state.Locked = plan.Locked
 	// Hermes omits disabled skills from its inventory. Seed the response
 	// state with the planned toggle before Read so a successful disable is
 	// retained rather than mistaken for remote deletion.
@@ -274,6 +289,11 @@ func setRemoteState(state *resourceModel, profile string, skill hermes.Skill) {
 	state.Profile = types.StringValue(profile)
 	state.Name = types.StringValue(skill.Name)
 	state.Enabled = types.BoolValue(skill.Enabled)
+	// The lock is only tracked when the configuration manages it, so an
+	// omitted attribute never shows a diff.
+	if !state.Locked.IsNull() && !state.Locked.IsUnknown() {
+		state.Locked = types.BoolValue(skill.Locked)
+	}
 	state.Description = types.StringValue(skill.Description)
 	state.Category = types.StringValue(skill.Category)
 	state.Usage = types.Int64Value(skill.Usage)
