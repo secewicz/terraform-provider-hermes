@@ -44,6 +44,9 @@ The provider accepts `HERMES_DASHBOARD_URL`, `HERMES_DASHBOARD_USERNAME`, and `H
 - [`hermes_skill_file`](resources/skill_file.md) manages one file of a vendored skill.
 - [`hermes_team_file`](resources/team_file.md) manages one shared team file.
 - [`hermes_webhook`](resources/webhook.md) manages a webhook subscription.
+- [`hermes_env_var`](resources/env_var.md) manages one environment variable of a profile without storing its value in state.
+- [`hermes_credential`](resources/credential.md) manages one API-key entry of a provider credential pool without storing the key in state.
+- [`hermes_hook`](resources/hook.md) manages one shell hook, which runs a command on the Hermes host.
 
 ## Names in Hermes 1.0
 

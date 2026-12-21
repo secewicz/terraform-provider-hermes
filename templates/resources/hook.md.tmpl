@@ -1,0 +1,66 @@
+---
+page_title: "{{.Name}} {{.Type}} - {{.RenderedProviderName}}"
+subcategory: "Settings"
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# `hermes_hook` Resource
+
+Manages one shell hook of a Hermes profile: a command Hermes runs when an event
+fires.
+
+~> **Code execution.** A shell hook runs an arbitrary command on the Hermes
+host with the privileges of the Hermes process. Anyone who can change this
+resource can run code there. Review the command and the Terraform state access
+before applying it.
+
+## Example Usage
+
+{{tffile "examples/resources/hook/example_1.tf"}}
+
+## Approval is explicit
+
+`approve` is required and has no default. With `approve = true` the provider
+also writes Hermes' consent record for the event and command, so the hook runs
+from the next session without any further prompt. With `approve = false` the
+hook is written but Hermes will not run it until someone approves it inside
+Hermes. The provider never assumes consent.
+
+Hermes can also be set to run every configured hook without a consent record
+(`HERMES_ACCEPT_HOOKS`, `--accept-hooks` or `hooks_auto_accept`). The
+`allowed` attribute shows only whether a consent record exists, so it does not
+prove that a hook will not run.
+
+## Identity and what a write does
+
+A hook is identified by `profile`, `event` and `command`. Hermes ignores the
+matcher when it looks a hook up.
+
+- Hermes appends on create and does not deduplicate. The provider refuses to
+  create a hook when the same event and command are already configured; import
+  the existing hook instead.
+- Hermes removes every hook of the event that runs the command on delete, and
+  revokes the consent record of the command for all events, not just the one
+  being deleted.
+- Hermes has no route to edit a hook, so a change to any attribute removes the
+  hook and creates it again. In between the hook does not exist.
+- Changes take effect on the next Hermes session or gateway restart. The route
+  handlers do not restart the gateway.
+- A `matcher` only applies to `pre_tool_call`, `on_tool_start` and
+  `post_tool_call`. The provider refuses it for any other event.
+- `timeout` is in seconds, from 1 to 300, and defaults to 60.
+
+## Drift
+
+Read removes the hook from state when it is no longer configured. If someone
+approves the hook inside Hermes while `approve` is `false`, the next plan shows
+`approve` as `true` and replaces the hook. A consent record revoked inside
+Hermes is shown through `allowed` but is not repaired, because Hermes can run a
+hook without one. Other hook settings that Hermes supports in `config.yaml`,
+such as failing closed or waking the agent, are not managed.
+
+Import with `terraform import hermes_hook.audit_terminal 'assistant/pre_tool_call/<command>'`
+(`profile/event/command`), then set `approve`.
+
+{{ .SchemaMarkdown | trimspace }}

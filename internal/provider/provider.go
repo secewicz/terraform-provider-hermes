@@ -13,8 +13,11 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/content"
+	"github.com/secewicz/terraform-provider-hermes/internal/provider/credential"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/cron"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/custom"
+	"github.com/secewicz/terraform-provider-hermes/internal/provider/envvar"
+	"github.com/secewicz/terraform-provider-hermes/internal/provider/hook"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/mcp"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/messaging"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/model"
@@ -107,6 +110,9 @@ func (p *Provider) Resources(_ context.Context) []func() resource.Resource {
 		content.NewTeamFileResource,
 		content.NewSkillFileResource,
 		webhook.NewResource,
+		envvar.NewResource,
+		credential.NewResource,
+		hook.NewResource,
 	}
 }
 
