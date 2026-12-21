@@ -119,7 +119,7 @@ func (r *Resource) Create(ctx context.Context, request resource.CreateRequest, r
 		if err := r.applyTools(ctx, plan); err != nil {
 			// Do not leave a registration behind that Terraform has no state for.
 			if deleteErr := r.client.DeleteMCPServer(ctx, stringValue(plan.Profile), stringValue(plan.Name)); deleteErr != nil && !hermes.IsNotFound(deleteErr) {
-				err = fmt.Errorf("%w (rolling back the registration also failed: %v)", err, deleteErr)
+				err = fmt.Errorf("%w (rolling back the registration also failed: %w)", err, deleteErr)
 			}
 			response.Diagnostics.AddError("Unable to set Hermes MCP server tool filter", err.Error())
 			return

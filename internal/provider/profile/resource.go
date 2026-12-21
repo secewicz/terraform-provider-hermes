@@ -129,7 +129,7 @@ func (r *Resource) Create(ctx context.Context, request resource.CreateRequest, r
 		if err := r.client.SetProfileModel(ctx, optionalString(plan.Name), optionalString(plan.ModelProvider), optionalString(plan.Model)); err != nil {
 			// Do not leave a half-configured profile behind that Terraform has no state for.
 			if deleteErr := r.client.DeleteProfile(ctx, optionalString(plan.Name)); deleteErr != nil && !hermes.IsNotFound(deleteErr) {
-				err = fmt.Errorf("%w (rolling back the new profile also failed: %v)", err, deleteErr)
+				err = fmt.Errorf("%w (rolling back the new profile also failed: %w)", err, deleteErr)
 			}
 			response.Diagnostics.AddError("Unable to set Hermes profile model", err.Error())
 			return
