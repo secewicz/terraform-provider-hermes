@@ -15,10 +15,12 @@ import (
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/content"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/cron"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/custom"
+	"github.com/secewicz/terraform-provider-hermes/internal/provider/delegation"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/gatewayconnection"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/instancesettings"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/mcp"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/messaging"
+	"github.com/secewicz/terraform-provider-hermes/internal/provider/moa"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/model"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/modeloptions"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/plugin"
@@ -117,6 +119,8 @@ func (p *Provider) Resources(_ context.Context) []func() resource.Resource {
 		instancesettings.NewUpdateChannelResource,
 		instancesettings.NewPluginAutoUpdateResource,
 		instancesettings.NewSharedMetricsConsentResource,
+		delegation.NewResource,
+		moa.NewResource,
 	}
 }
 

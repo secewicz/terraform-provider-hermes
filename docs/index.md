@@ -51,6 +51,8 @@ The provider accepts `HERMES_DASHBOARD_URL`, `HERMES_DASHBOARD_USERNAME`, and `H
 - [`hermes_update_channel`](resources/update_channel.md) manages the update channel of a source install.
 - [`hermes_plugin_auto_update`](resources/plugin_auto_update.md) manages the plugin auto-update switch.
 - [`hermes_shared_metrics_consent`](resources/shared_metrics_consent.md) records a profile's shared-metrics answer.
+- [`hermes_delegation_routing`](resources/delegation_routing.md) manages how a profile delegates work to subagents.
+- [`hermes_model_moa`](resources/model_moa.md) manages the Mixture-of-Agents presets of a profile.
 
 ## Names in Hermes 1.0
 
