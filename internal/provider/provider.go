@@ -25,6 +25,7 @@ import (
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/hook"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/instancesettings"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/mcp"
+	"github.com/secewicz/terraform-provider-hermes/internal/provider/memoryproviderconfig"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/messaging"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/moa"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/model"
@@ -143,6 +144,7 @@ func (p *Provider) Resources(_ context.Context) []func() resource.Resource {
 		envvar.NewResource,
 		credential.NewResource,
 		hook.NewResource,
+		memoryproviderconfig.NewResource,
 	}
 }
 

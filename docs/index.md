@@ -58,6 +58,7 @@ The provider accepts `HERMES_DASHBOARD_URL`, `HERMES_DASHBOARD_USERNAME`, and `H
 - [`hermes_env_var`](resources/env_var.md) manages one environment variable of a profile without storing its value in state.
 - [`hermes_credential`](resources/credential.md) manages one API-key entry of a provider credential pool without storing the key in state.
 - [`hermes_hook`](resources/hook.md) manages one shell hook, which runs a command on the Hermes host.
+- [`hermes_memory_provider_config`](resources/memory_provider_config.md) manages the settings of one memory provider; its secrets come from environment variables and are never stored in state.
 
 ## Names in Hermes 1.0
 

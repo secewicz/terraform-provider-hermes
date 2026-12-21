@@ -54,6 +54,9 @@ Hermes, and this provider does not check it.
 - Hermes refuses names that change how its processes start or where they run,
   such as `PATH`, `LD_PRELOAD`, `PYTHONPATH` and `HERMES_HOME`. The apply fails
   with Hermes' refusal.
+- Keys that a toolset asks for, such as a web search or image generation API
+  key, are set with this resource too. Hermes' toolset `env` route writes the
+  same file with less reconciliation and has no resource of its own.
 - Provider API keys can also be pooled with `hermes_credential`. Messaging
   platform secrets belong to `hermes_messaging_platform`.
 
