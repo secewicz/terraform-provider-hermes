@@ -18,16 +18,18 @@ bodies were not compared, and nothing here was run against a live Hermes.
   Capabilities, Hermes Market). The routes kept their names: `/api/profiles`,
   `/api/cron/jobs`, `/api/mcp/servers`, `/api/skills`.
 
-## New optional fields on surfaces the provider already manages
+## Fields and routes on managed surfaces that the provider does not expose
 
-| Resource | Added in Hermes 1.0 | Provider |
+"New" marks what Hermes added after `v0.21.6`; the rest already existed.
+
+| Resource | Hermes surface | Provider |
 | --- | --- | --- |
-| `hermes_cron_job` | `timezone`, `grace_minutes`, `catch_up`, `wrap_response` | not exposed |
-| `hermes_profile` | `soul`, `mirror_credentials`, `share_auth` on create; `PUT /api/profiles/{name}/description`, `PUT /api/profiles/{name}/model` | not exposed (`hermes_profile_soul` covers SOUL.md) |
-| `hermes_mcp_server` | `PUT /api/mcp/servers/{name}/tools` (`include`, `exclude`) | not exposed |
-| `hermes_skill` | `PUT /api/skills/lock` | not exposed |
-| `hermes_toolset` | `PUT .../provider`, `.../model`, `.../env`, `GET .../config` | toggle only |
-| `hermes_plugin` | `inspected_sha`, `capability_consent` on install; plugin auto-update | not exposed |
+| `hermes_cron_job` | New: `timezone`, `grace_minutes`, `catch_up`, `wrap_response` | not exposed |
+| `hermes_profile` | New: `soul`, `mirror_credentials`, `share_auth` on create. Existing: `PUT /api/profiles/{name}/description`, `PUT /api/profiles/{name}/model` | not exposed (`hermes_profile_soul` covers SOUL.md) |
+| `hermes_mcp_server` | New: `PUT /api/mcp/servers/{name}/tools` (`include`, `exclude`) | not exposed |
+| `hermes_skill` | New: `PUT /api/skills/lock` | not exposed |
+| `hermes_toolset` | Existing: `PUT .../provider`, `.../model`, `.../env`, `GET .../config` | toggle only |
+| `hermes_plugin` | New: `inspected_sha`, `capability_consent` on install; plugin auto-update | not exposed |
 
 ## Configuration surfaces with no resource
 
