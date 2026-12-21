@@ -1,11 +1,13 @@
 ---
 page_title: "hermes_plugin Resource - hermes"
-subcategory: ""
+subcategory: "Capabilities"
 description: |-
   Manages one Hermes agent-plugin installation and runtime state. Plugin installation can execute third-party code; use curated catalog entries or review custom sources before apply.
 ---
 
 # `hermes_plugin` Resource
+
+Hermes 1.0 lists plugins under Capabilities and calls the plugin catalog Hermes Market.
 
 Manages one Hermes agent-plugin installation and runtime activation state.
 

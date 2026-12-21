@@ -1,11 +1,13 @@
 ---
 page_title: "hermes_custom_skill Resource - hermes"
-subcategory: ""
+subcategory: "Capabilities"
 description: |-
   Manages a custom skill (SKILL.md only) in one Hermes profile. If a skill with the name already exists it is adopted and its SKILL.md rewritten. Hermes has no delete API for local skills, so destroy only forgets it and leaves a warning.
 ---
 
 # `hermes_custom_skill` Resource
+
+Hermes 1.0 lists skills under Capabilities.
 
 Manages the `SKILL.md` of one custom skill in one Hermes profile.
 

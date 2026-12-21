@@ -1,0 +1,14 @@
+---
+page_title: "{{.Name}} {{.Type}} - {{.RenderedProviderName}}"
+subcategory: "Agents"
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# `hermes_profile` Resource
+
+Hermes 1.0 calls a profile an agent. The API and this resource keep the name `profile`.
+
+{{ .Description | trimspace }}
+
+{{ .SchemaMarkdown | trimspace }}

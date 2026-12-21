@@ -1,11 +1,13 @@
 ---
 page_title: "{{.Name}} {{.Type}} - {{.RenderedProviderName}}"
-subcategory: ""
+subcategory: "Capabilities"
 description: |-
 {{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
 ---
 
 # `hermes_plugin` Resource
+
+Hermes 1.0 lists plugins under Capabilities and calls the plugin catalog Hermes Market.
 
 Manages one Hermes agent-plugin installation and runtime activation state.
 

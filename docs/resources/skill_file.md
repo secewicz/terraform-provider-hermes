@@ -1,11 +1,13 @@
 ---
 page_title: "hermes_skill_file Resource - hermes"
-subcategory: ""
+subcategory: "Capabilities"
 description: |-
   Manages one text file of a skill (SKILL.md or a reference file) under skills/vendor/ in the profile home. Unlike hermes_custom_skill it does not apply the 60-character description limit and can carry extra files.
 ---
 
 # `hermes_skill_file` Resource
+
+Hermes 1.0 lists skills under Capabilities.
 
 Manages one text file of a vendored skill below `skills/vendor/` in the
 profile home, such as its `SKILL.md` or a reference file.

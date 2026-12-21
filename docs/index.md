@@ -44,6 +44,19 @@ The provider accepts `HERMES_DASHBOARD_URL`, `HERMES_DASHBOARD_USERNAME`, and `H
 - [`hermes_skill_file`](resources/skill_file.md) manages one file of a vendored skill.
 - [`hermes_team_file`](resources/team_file.md) manages one shared team file.
 
+## Names in Hermes 1.0
+
+Hermes 1.0 renamed several things in its app. Its API kept the earlier names,
+and so do these resources.
+
+| Hermes 1.0 app | API and this provider |
+| --- | --- |
+| Agents | profiles: `hermes_profile`, `hermes_profile_soul` |
+| Routines | cron jobs: `hermes_cron_job` |
+| Connections | MCP servers: `hermes_mcp_server` |
+| Capabilities | skills, toolsets and plugins: `hermes_skill`, `hermes_custom_skill`, `hermes_skill_file`, `hermes_skill_installation`, `hermes_toolset`, `hermes_plugin` |
+| Hermes Market | the skill hub and plugin catalog behind `hermes_skill_installation` and `hermes_plugin` |
+
 ## Data sources
 
 - [`hermes_model_options`](data-sources/model_options.md) reads available provider/model options.

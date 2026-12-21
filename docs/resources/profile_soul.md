@@ -1,11 +1,13 @@
 ---
 page_title: "hermes_profile_soul Resource - hermes"
-subcategory: ""
+subcategory: "Agents"
 description: |-
   Manages the SOUL.md (persona and standing rules) of one Hermes profile. Destroying it empties the file.
 ---
 
 # `hermes_profile_soul` Resource
+
+Hermes 1.0 calls a profile an agent. The API and this resource keep the name `profile`.
 
 Manages the `SOUL.md` of one Hermes profile: its persona and standing rules.
 

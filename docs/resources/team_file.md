@@ -1,6 +1,6 @@
 ---
 page_title: "hermes_team_file Resource - hermes"
-subcategory: ""
+subcategory: "Agents"
 description: |-
   Manages one text file under /opt/data/team (projects, policies, routines) that agents read as shared context.
 ---
