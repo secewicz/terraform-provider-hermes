@@ -58,7 +58,7 @@ type pluginCatalogResponse struct {
 // install, where it may be empty, so it is always sent. InspectedSHA is the
 // commit a reviewer approved: Hermes refuses a catalog entry that was
 // re-pinned since. CapabilityConsent, when set, is verified by Hermes against
-the installed commit and the declared capabilities.
+// the installed commit and the declared capabilities.
 type AgentPluginInstallRequest struct {
 	Identifier        string                   `json:"identifier"`
 	Force             bool                     `json:"force"`
