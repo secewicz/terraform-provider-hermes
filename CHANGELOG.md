@@ -18,3 +18,15 @@ All notable changes to this provider are documented here.
 - Add `timezone`, `grace_minutes`, `catch_up`, and `wrap_response` to
   `hermes_cron_job` (Hermes 1.0).
 - Add the `hermes_webhook` resource.
+- Add `hermes_env_var`, `hermes_credential`, and `hermes_hook`. Secret values
+  are read from environment variables and are never stored in state.
+- Add `hermes_memory_provider`, `hermes_terminal_backend`, and `hermes_curator`.
+- Add `hermes_delegation_routing` and `hermes_model_moa`.
+- Add `hermes_gateway_connection`, `hermes_update_channel`,
+  `hermes_plugin_auto_update`, and `hermes_shared_metrics_consent`.
+- Add `tools_include` and `tools_exclude` to `hermes_mcp_server`, `locked` to
+  `hermes_skill`, `model` and `model_provider` to `hermes_profile`,
+  `backend_provider` and `model` to `hermes_toolset`, and `inspected_sha` to
+  `hermes_plugin`.
+- Fix catalog plugin installs, which omitted the `identifier` field Hermes
+  requires.
