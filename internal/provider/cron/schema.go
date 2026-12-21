@@ -98,6 +98,30 @@ func resourceSchema(_ context.Context, _ resource.SchemaRequest) schema.Schema {
 				Description:         "Optional working directory for the job.",
 				MarkdownDescription: "Optional working directory for the job.",
 			},
+			"timezone": schema.StringAttribute{
+				Optional:            true,
+				Computed:            true,
+				Description:         "IANA timezone the schedule is evaluated in, for example Europe/Warsaw. Omit to inherit the profile timezone. Requires Hermes 1.0.",
+				MarkdownDescription: "IANA timezone the schedule is evaluated in, for example `Europe/Warsaw`. Omit to inherit the profile timezone. Requires Hermes 1.0.",
+			},
+			"grace_minutes": schema.Int64Attribute{
+				Optional:            true,
+				Computed:            true,
+				Description:         "Minutes after a missed start in which the job may still run; 0 never catches up. Omit to use the window Hermes computes. Requires Hermes 1.0.",
+				MarkdownDescription: "Minutes after a missed start in which the job may still run; `0` never catches up. Omit to use the window Hermes computes. Requires Hermes 1.0.",
+			},
+			"catch_up": schema.BoolAttribute{
+				Optional:            true,
+				Computed:            true,
+				Description:         "Whether a run missed beyond the grace window is run once afterwards. Omit to follow the Hermes default. Requires Hermes 1.0.",
+				MarkdownDescription: "Whether a run missed beyond the grace window is run once afterwards. Omit to follow the Hermes default. Requires Hermes 1.0.",
+			},
+			"wrap_response": schema.BoolAttribute{
+				Optional:            true,
+				Computed:            true,
+				Description:         "Whether delivered output is wrapped in the cron header and footer. Omit to inherit the cron.wrap_response setting. Requires Hermes 1.0.",
+				MarkdownDescription: "Whether delivered output is wrapped in the cron header and footer. Omit to inherit the `cron.wrap_response` setting. Requires Hermes 1.0.",
+			},
 			"paused": schema.BoolAttribute{
 				Optional:            true,
 				Computed:            true,

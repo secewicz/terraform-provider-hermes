@@ -32,6 +32,10 @@ type resourceModel struct {
 	ContextFrom     types.List   `tfsdk:"context_from"`
 	EnabledToolsets types.List   `tfsdk:"enabled_toolsets"`
 	Workdir         types.String `tfsdk:"workdir"`
+	Timezone        types.String `tfsdk:"timezone"`
+	GraceMinutes    types.Int64  `tfsdk:"grace_minutes"`
+	CatchUp         types.Bool   `tfsdk:"catch_up"`
+	WrapResponse    types.Bool   `tfsdk:"wrap_response"`
 	Paused          types.Bool   `tfsdk:"paused"`
 	Enabled         types.Bool   `tfsdk:"enabled"`
 	State           types.String `tfsdk:"state"`
@@ -253,6 +257,12 @@ func validateConfig(ctx context.Context, config resourceModel) error {
 	if strings.TrimSpace(stringValue(config.Deliver)) == "" {
 		return fmt.Errorf("deliver must not be empty")
 	}
+	if !config.Timezone.IsNull() && !config.Timezone.IsUnknown() && stringValue(config.Timezone) == "" {
+		return fmt.Errorf("timezone must be an IANA name such as Europe/Warsaw; omit it to inherit the profile timezone")
+	}
+	if !config.GraceMinutes.IsNull() && !config.GraceMinutes.IsUnknown() && config.GraceMinutes.ValueInt64() < 0 {
+		return fmt.Errorf("grace_minutes must be zero or greater")
+	}
 	skills, err := listStrings(ctx, config.Skills)
 	if err != nil {
 		return fmt.Errorf("skills: %w", err)
@@ -295,6 +305,10 @@ func requestFromModel(ctx context.Context, model resourceModel, diagnostics *dia
 		ContextFrom:     contextFrom,
 		EnabledToolsets: toolsets,
 		Workdir:         stringValue(model.Workdir),
+		Timezone:        stringValue(model.Timezone),
+		GraceMinutes:    int64Pointer(model.GraceMinutes),
+		CatchUp:         boolPointer(model.CatchUp),
+		WrapResponse:    boolPointer(model.WrapResponse),
 	}
 }
 
@@ -323,6 +337,18 @@ func buildUpdates(ctx context.Context, plan, state resourceModel) (map[string]an
 	}
 	if stringChanged(plan.Workdir, state.Workdir) {
 		updates["workdir"] = nullableString(plan.Workdir)
+	}
+	if stringChanged(plan.Timezone, state.Timezone) {
+		updates["timezone"] = nullableString(plan.Timezone)
+	}
+	if !plan.GraceMinutes.IsUnknown() && !state.GraceMinutes.IsUnknown() && !plan.GraceMinutes.Equal(state.GraceMinutes) {
+		updates["grace_minutes"] = plan.GraceMinutes.ValueInt64Pointer()
+	}
+	if !plan.CatchUp.IsUnknown() && !state.CatchUp.IsUnknown() && !plan.CatchUp.Equal(state.CatchUp) {
+		updates["catch_up"] = plan.CatchUp.ValueBoolPointer()
+	}
+	if !plan.WrapResponse.IsUnknown() && !state.WrapResponse.IsUnknown() && !plan.WrapResponse.Equal(state.WrapResponse) {
+		updates["wrap_response"] = plan.WrapResponse.ValueBoolPointer()
 	}
 	for _, field := range []struct {
 		name  string
@@ -358,6 +384,10 @@ func setRemoteState(ctx context.Context, state *resourceModel, profile string, j
 	state.ModelProvider = stringPointerValue(job.Provider)
 	state.BaseURL = stringPointerValue(job.BaseURL)
 	state.Workdir = stringPointerValue(job.Workdir)
+	state.Timezone = stringPointerValue(job.Timezone)
+	state.GraceMinutes = types.Int64PointerValue(job.GraceMinutes)
+	state.CatchUp = types.BoolPointerValue(job.CatchUp)
+	state.WrapResponse = types.BoolPointerValue(job.WrapResponse)
 	state.Paused = types.BoolValue(job.IsPaused())
 	state.Enabled = types.BoolValue(job.Enabled)
 	state.State = types.StringValue(job.State)
@@ -468,4 +498,18 @@ func stringPointerValue(value *string) types.String {
 
 func boolValue(value types.Bool) bool {
 	return !value.IsNull() && !value.IsUnknown() && value.ValueBool()
+}
+
+func int64Pointer(value types.Int64) *int64 {
+	if value.IsNull() || value.IsUnknown() {
+		return nil
+	}
+	return value.ValueInt64Pointer()
+}
+
+func boolPointer(value types.Bool) *bool {
+	if value.IsNull() || value.IsUnknown() {
+		return nil
+	}
+	return value.ValueBoolPointer()
 }
