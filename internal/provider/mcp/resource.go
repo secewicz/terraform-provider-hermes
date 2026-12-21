@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -29,6 +30,8 @@ type resourceModel struct {
 	Auth           types.String `tfsdk:"auth"`
 	BearerTokenEnv types.String `tfsdk:"bearer_token_env"`
 	Enabled        types.Bool   `tfsdk:"enabled"`
+	ToolsInclude   types.List   `tfsdk:"tools_include"`
+	ToolsExclude   types.List   `tfsdk:"tools_exclude"`
 	Transport      types.String `tfsdk:"transport"`
 }
 
@@ -112,6 +115,16 @@ func (r *Resource) Create(ctx context.Context, request resource.CreateRequest, r
 		response.Diagnostics.AddError("Unable to create Hermes MCP server", err.Error())
 		return
 	}
+	if !plan.ToolsInclude.IsNull() || !plan.ToolsExclude.IsNull() {
+		if err := r.applyTools(ctx, plan); err != nil {
+			// Do not leave a registration behind that Terraform has no state for.
+			if deleteErr := r.client.DeleteMCPServer(ctx, stringValue(plan.Profile), stringValue(plan.Name)); deleteErr != nil && !hermes.IsNotFound(deleteErr) {
+				err = fmt.Errorf("%w (rolling back the registration also failed: %w)", err, deleteErr)
+			}
+			response.Diagnostics.AddError("Unable to set Hermes MCP server tool filter", err.Error())
+			return
+		}
+	}
 	response.Diagnostics.Append(response.State.Set(ctx, &plan)...)
 	if response.Diagnostics.HasError() {
 		return
@@ -154,11 +167,31 @@ func (r *Resource) Update(ctx context.Context, request resource.UpdateRequest, r
 			return
 		}
 	}
+	if !plan.ToolsInclude.Equal(state.ToolsInclude) || !plan.ToolsExclude.Equal(state.ToolsExclude) {
+		if err := r.applyTools(ctx, plan); err != nil {
+			response.Diagnostics.AddError("Unable to set Hermes MCP server tool filter", err.Error())
+			return
+		}
+	}
 	response.Diagnostics.Append(response.State.Set(ctx, &plan)...)
 	if response.Diagnostics.HasError() {
 		return
 	}
 	r.readIntoState(ctx, profile, name, &response.State, &response.Diagnostics)
+}
+
+// applyTools sends the planned include/exclude filter. A list that is not
+// configured is sent as null, so removing both lists clears the filter.
+func (r *Resource) applyTools(ctx context.Context, plan resourceModel) error {
+	include, err := optionalStringList(ctx, plan.ToolsInclude)
+	if err != nil {
+		return fmt.Errorf("tools_include %w", err)
+	}
+	exclude, err := optionalStringList(ctx, plan.ToolsExclude)
+	if err != nil {
+		return fmt.Errorf("tools_exclude %w", err)
+	}
+	return r.client.SetMCPServerTools(ctx, stringValue(plan.Profile), stringValue(plan.Name), include, exclude)
 }
 
 func (r *Resource) Delete(ctx context.Context, request resource.DeleteRequest, response *resource.DeleteResponse) {
@@ -246,7 +279,74 @@ func validateConfig(config resourceModel) error {
 	if auth != "header" && bearerTokenEnv != "" {
 		return fmt.Errorf("bearer_token_env is only valid when auth is header")
 	}
+	return validateTools(config)
+}
+
+// validateTools mirrors how Hermes normalizes a tool filter, so a value that
+// Hermes would rewrite is refused instead of showing a permanent diff.
+func validateTools(config resourceModel) error {
+	if config.ToolsInclude.IsUnknown() || config.ToolsExclude.IsUnknown() {
+		return nil
+	}
+	if !config.ToolsInclude.IsNull() && !config.ToolsExclude.IsNull() {
+		return fmt.Errorf("tools_include and tools_exclude cannot be combined: Hermes drops the exclude list when an include list is set")
+	}
+	for _, field := range []struct {
+		name  string
+		value types.List
+	}{{"tools_include", config.ToolsInclude}, {"tools_exclude", config.ToolsExclude}} {
+		if field.value.IsNull() {
+			continue
+		}
+		var items []types.String
+		if diagnostics := field.value.ElementsAs(context.Background(), &items, false); diagnostics.HasError() {
+			return fmt.Errorf("%s must contain only strings", field.name)
+		}
+		if field.name == "tools_exclude" && len(items) == 0 {
+			return fmt.Errorf("tools_exclude must not be empty; omit it to exclude nothing")
+		}
+		seen := map[string]bool{}
+		for _, item := range items {
+			if item.IsUnknown() {
+				continue
+			}
+			value := item.ValueString()
+			if item.IsNull() || value == "" || strings.TrimSpace(value) != value {
+				return fmt.Errorf("%s entries must be non-empty tool names without surrounding whitespace", field.name)
+			}
+			if seen[value] {
+				return fmt.Errorf("%s contains %q more than once", field.name, value)
+			}
+			seen[value] = true
+		}
+	}
 	return nil
+}
+
+// optionalStringList returns nil for a list that is not configured and a
+// non-nil slice, possibly empty, for one that is.
+func optionalStringList(ctx context.Context, value types.List) ([]string, error) {
+	if value.IsNull() || value.IsUnknown() {
+		return nil, nil
+	}
+	result := []string{}
+	if diagnostics := value.ElementsAs(ctx, &result, false); diagnostics.HasError() {
+		return nil, fmt.Errorf("must contain only strings")
+	}
+	return result, nil
+}
+
+// listOrNull keeps an omitted list null when Hermes reports it as empty, so
+// leaving the tool filter out never shows a diff.
+func listOrNull(prior types.List, remote []string) types.List {
+	if len(remote) == 0 && (prior.IsNull() || prior.IsUnknown()) {
+		return types.ListNull(types.StringType)
+	}
+	elements := make([]attr.Value, 0, len(remote))
+	for _, value := range remote {
+		elements = append(elements, types.StringValue(value))
+	}
+	return types.ListValueMust(types.StringType, elements)
 }
 
 func bearerTokenFromPlan(plan resourceModel) (string, error) {
@@ -280,6 +380,8 @@ func setRemoteState(state *resourceModel, profile string, server hermes.MCPServe
 	state.URL = types.StringValue(server.URL)
 	state.Auth = types.StringValue(normalizeAuth(server.Auth))
 	state.Enabled = types.BoolValue(server.Enabled)
+	state.ToolsInclude = listOrNull(state.ToolsInclude, server.Tools.Include)
+	state.ToolsExclude = listOrNull(state.ToolsExclude, server.Tools.Exclude)
 	state.Transport = types.StringValue(server.Transport)
 }
 

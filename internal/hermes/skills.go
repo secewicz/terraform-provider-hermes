@@ -17,6 +17,7 @@ type Skill struct {
 	Enabled     bool   `json:"enabled"`
 	Usage       int64  `json:"usage"`
 	Provenance  string `json:"provenance"`
+	Locked      bool   `json:"locked"`
 }
 
 // SkillHubEntry is a catalog or featured skill row. The provider only uses
@@ -80,6 +81,12 @@ type skillToggleRequest struct {
 	Profile string `json:"profile,omitempty"`
 }
 
+type skillLockRequest struct {
+	Name    string `json:"name"`
+	Locked  bool   `json:"locked"`
+	Profile string `json:"profile,omitempty"`
+}
+
 type skillInstallRequest struct {
 	Identifier string `json:"identifier"`
 	Profile    string `json:"profile,omitempty"`
@@ -109,6 +116,17 @@ func (c *Client) SetSkillEnabled(ctx context.Context, profile, name string, enab
 
 	body := skillToggleRequest{Name: name, Enabled: enabled, Profile: profile}
 	return c.requestJSON(ctx, http.MethodPut, "/api/skills/toggle", profileQuery(profile), body, nil)
+}
+
+// SetSkillLocked locks or unlocks a skill against edits by the agent. The
+// user's own edits stay allowed; Hermes records the lock beside the skill's
+// usage data and does not touch the skill files.
+func (c *Client) SetSkillLocked(ctx context.Context, profile, name string, locked bool) error {
+	c.writeMu.Lock()
+	defer c.writeMu.Unlock()
+
+	body := skillLockRequest{Name: name, Locked: locked, Profile: profile}
+	return c.requestJSON(ctx, http.MethodPut, "/api/skills/lock", profileQuery(profile), body, nil)
 }
 
 // ListSkillHubSources returns hub provenance and installed lock metadata.

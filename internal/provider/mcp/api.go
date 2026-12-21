@@ -15,4 +15,5 @@ type mcpClient interface {
 	CreateMCPServer(context.Context, hermes.MCPServerRequest) error
 	DeleteMCPServer(context.Context, string, string) error
 	SetMCPServerEnabled(context.Context, string, string, bool) error
+	SetMCPServerTools(context.Context, string, string, []string, []string) error
 }

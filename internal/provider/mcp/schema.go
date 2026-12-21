@@ -9,6 +9,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
 func resourceSchema(_ context.Context, _ resource.SchemaRequest) schema.Schema {
@@ -68,6 +69,18 @@ func resourceSchema(_ context.Context, _ resource.SchemaRequest) schema.Schema {
 				Default:             booldefault.StaticBool(true),
 				Description:         "Whether Hermes should use this MCP server.",
 				MarkdownDescription: "Whether Hermes should use this MCP server. Toggling this preserves the registration.",
+			},
+			"tools_include": schema.ListAttribute{
+				ElementType:         types.StringType,
+				Optional:            true,
+				Description:         "Allow-list of tool names the server may expose. An empty list exposes no tools. Cannot be combined with tools_exclude.",
+				MarkdownDescription: "Allow-list of tool names the server may expose. An empty list exposes no tools. Cannot be combined with `tools_exclude`, because Hermes drops the exclude list when an include list is set. Omit both for no filter: a filter that exists in Hermes then shows as a difference and is removed on apply.",
+			},
+			"tools_exclude": schema.ListAttribute{
+				ElementType:         types.StringType,
+				Optional:            true,
+				Description:         "Tool names Hermes must hide from this server. Must not be empty and cannot be combined with tools_include.",
+				MarkdownDescription: "Tool names Hermes must hide from this server. Must not be empty and cannot be combined with `tools_include`. Omit both for no filter: a filter that exists in Hermes then shows as a difference and is removed on apply.",
 			},
 			"transport": schema.StringAttribute{
 				Computed:            true,

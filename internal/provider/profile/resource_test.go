@@ -2,6 +2,7 @@ package profile
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	frameworkresource "github.com/hashicorp/terraform-plugin-framework/resource"
@@ -115,8 +116,24 @@ func TestResourceCreateAndReadLifecycle(t *testing.T) {
 }
 
 type fakeProfileClient struct {
-	profiles []hermes.Profile
-	created  hermes.CreateProfileRequest
+	profiles   []hermes.Profile
+	created    hermes.CreateProfileRequest
+	modelCalls int
+	modelErr   error
+}
+
+func (f *fakeProfileClient) SetProfileModel(_ context.Context, name, provider, model string) error {
+	f.modelCalls++
+	if f.modelErr != nil {
+		return f.modelErr
+	}
+	for index := range f.profiles {
+		if f.profiles[index].Name == name {
+			f.profiles[index].Provider = &provider
+			f.profiles[index].Model = &model
+		}
+	}
+	return nil
 }
 
 func (f *fakeProfileClient) ListProfiles(context.Context) ([]hermes.Profile, error) {
@@ -205,4 +222,106 @@ func terraformInt64(value types.Int64) tftypes.Value {
 		return tftypes.NewValue(tftypes.Number, nil)
 	}
 	return tftypes.NewValue(tftypes.Number, value.ValueInt64())
+}
+
+func TestModelSelectionLifecycle(t *testing.T) {
+	client := &fakeProfileClient{}
+	instance := &Resource{client: client}
+	plan := resourceModel{
+		Name:          types.StringValue("assistant"),
+		Description:   types.StringValue("Personal helper"),
+		Model:         types.StringValue("claude-sonnet-5-5"),
+		ModelProvider: types.StringValue("anthropic"),
+	}
+	planState := profileState(t, plan)
+	create := frameworkresource.CreateResponse{State: planState}
+	instance.Create(context.Background(), frameworkresource.CreateRequest{Plan: tfsdk.Plan(planState)}, &create)
+	if create.Diagnostics.HasError() {
+		t.Fatalf("Create diagnostics: %v", create.Diagnostics)
+	}
+	if client.modelCalls != 1 {
+		t.Fatalf("model calls = %d, want 1", client.modelCalls)
+	}
+	var created resourceModel
+	create.Diagnostics.Append(create.State.Get(context.Background(), &created)...)
+	if create.Diagnostics.HasError() || created.Model.ValueString() != "claude-sonnet-5-5" || created.ModelProvider.ValueString() != "anthropic" {
+		t.Fatalf("created state = %#v (%v), want the selected model", created, create.Diagnostics)
+	}
+
+	// An unchanged model sends nothing; a changed one sends exactly one call.
+	same := profileState(t, created)
+	update := frameworkresource.UpdateResponse{State: create.State}
+	instance.Update(context.Background(), frameworkresource.UpdateRequest{Plan: tfsdk.Plan(same), State: create.State}, &update)
+	if update.Diagnostics.HasError() || client.modelCalls != 1 {
+		t.Fatalf("model calls = %d after a no-op update (%v), want 1", client.modelCalls, update.Diagnostics)
+	}
+	next := created
+	next.Model = types.StringValue("claude-opus-5-5")
+	nextState := profileState(t, next)
+	instance.Update(context.Background(), frameworkresource.UpdateRequest{Plan: tfsdk.Plan(nextState), State: update.State}, &update)
+	if update.Diagnostics.HasError() || client.modelCalls != 2 || *client.profiles[0].Model != "claude-opus-5-5" {
+		t.Fatalf("model calls = %d (%v), want the new model written", client.modelCalls, update.Diagnostics)
+	}
+}
+
+func TestOmittedModelIsNeverWritten(t *testing.T) {
+	client := &fakeProfileClient{}
+	instance := &Resource{client: client}
+	plan := resourceModel{Name: types.StringValue("assistant")}
+	planState := profileState(t, plan)
+	create := frameworkresource.CreateResponse{State: planState}
+	instance.Create(context.Background(), frameworkresource.CreateRequest{Plan: tfsdk.Plan(planState)}, &create)
+	if create.Diagnostics.HasError() || client.modelCalls != 0 {
+		t.Fatalf("model calls = %d (%v), want none when the model is not configured", client.modelCalls, create.Diagnostics)
+	}
+}
+
+func TestCreateRollsBackWhenModelIsRefused(t *testing.T) {
+	client := &fakeProfileClient{modelErr: errors.New("model rejected")}
+	instance := &Resource{client: client}
+	plan := resourceModel{
+		Name:          types.StringValue("assistant"),
+		Model:         types.StringValue("nope"),
+		ModelProvider: types.StringValue("anthropic"),
+	}
+	planState := profileState(t, plan)
+	create := frameworkresource.CreateResponse{State: planState}
+	instance.Create(context.Background(), frameworkresource.CreateRequest{Plan: tfsdk.Plan(planState)}, &create)
+	if !create.Diagnostics.HasError() {
+		t.Fatal("Create succeeded although Hermes refused the model")
+	}
+	if len(client.profiles) != 0 {
+		t.Fatalf("profiles = %#v, want the new profile rolled back", client.profiles)
+	}
+}
+
+func TestValidateModelRequiresBothValues(t *testing.T) {
+	for _, test := range []struct {
+		name      string
+		model     types.String
+		provider  types.String
+		wantError bool
+	}{
+		{name: "neither", model: types.StringNull(), provider: types.StringNull()},
+		{name: "both", model: types.StringValue("m"), provider: types.StringValue("p")},
+		{name: "model only", model: types.StringValue("m"), provider: types.StringNull(), wantError: true},
+		{name: "provider only", model: types.StringNull(), provider: types.StringValue("p"), wantError: true},
+		{name: "blank", model: types.StringValue(" "), provider: types.StringValue("p"), wantError: true},
+		{name: "unknown", model: types.StringUnknown(), provider: types.StringNull()},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			err := validateModel(resourceModel{Model: test.model, ModelProvider: test.provider})
+			if (err != nil) != test.wantError {
+				t.Fatalf("validateModel error = %v, wantError = %t", err, test.wantError)
+			}
+		})
+	}
+}
+
+func TestOmittedDescriptionStaysNull(t *testing.T) {
+	state := resourceModel{Description: types.StringNull()}
+	setRemoteState(&state, hermes.Profile{Name: "assistant"})
+	if !state.Description.IsNull() {
+		t.Fatalf("description = %#v, want null for an empty remote description", state.Description)
+	}
 }

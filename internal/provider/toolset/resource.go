@@ -23,6 +23,8 @@ type resourceModel struct {
 	Profile          types.String `tfsdk:"profile"`
 	Name             types.String `tfsdk:"name"`
 	Enabled          types.Bool   `tfsdk:"enabled"`
+	Provider         types.String `tfsdk:"backend_provider"`
+	Model            types.String `tfsdk:"model"`
 	Label            types.String `tfsdk:"label"`
 	Description      types.String `tfsdk:"description"`
 	Platform         types.String `tfsdk:"platform"`
@@ -34,7 +36,8 @@ type resourceModel struct {
 }
 
 // Resource manages one built-in Hermes toolset toggle. It deliberately does
-// not own provider credentials, models, or post-setup executable artifacts.
+// not own provider credentials or post-setup executable artifacts; it can
+// select the backend provider and model, which Hermes stores as plain config.
 type Resource struct {
 	client toolsetClient
 }
@@ -109,6 +112,11 @@ func (r *Resource) Create(ctx context.Context, request resource.CreateRequest, r
 		response.Diagnostics.AddError("Hermes toolset not found", fmt.Sprintf("Hermes did not return configurable toolset %q for profile %q.", name, profile))
 		return
 	}
+	// Select the backend before enabling, so that enabling acts on the
+	// provider that was asked for.
+	if !r.applyBackend(ctx, profile, name, plan, resourceModel{}, &response.Diagnostics) {
+		return
+	}
 	result, err := r.client.SetToolsetEnabled(ctx, profile, name, boolValue(plan.Enabled))
 	if err != nil {
 		response.Diagnostics.AddError("Unable to update Hermes toolset", err.Error())
@@ -159,6 +167,11 @@ func (r *Resource) Update(ctx context.Context, request resource.UpdateRequest, r
 		response.Diagnostics.AddError("Invalid Hermes toolset state", err.Error())
 		return
 	}
+	if !r.applyBackend(ctx, profile, name, plan, state, &response.Diagnostics) {
+		return
+	}
+	state.Provider = plan.Provider
+	state.Model = plan.Model
 	if !plan.Enabled.IsUnknown() && !plan.Enabled.IsNull() &&
 		(state.Enabled.IsNull() || state.Enabled.IsUnknown() || plan.Enabled.ValueBool() != state.Enabled.ValueBool()) {
 		result, err := r.client.SetToolsetEnabled(ctx, profile, name, plan.Enabled.ValueBool())
@@ -203,6 +216,34 @@ func (r *Resource) Delete(ctx context.Context, request resource.DeleteRequest, r
 	response.State.RemoveResource(ctx)
 }
 
+// applyBackend writes the provider and model selections that changed
+// against prior. A selection that is not configured is never sent.
+func (r *Resource) applyBackend(ctx context.Context, profile, name string, plan, prior resourceModel, diagnostics *diag.Diagnostics) bool {
+	provider := stringValue(plan.Provider)
+	model := stringValue(plan.Model)
+	providerChanged := provider != "" && provider != stringValue(prior.Provider)
+	if providerChanged {
+		result, err := r.client.SetToolsetProvider(ctx, profile, name, provider)
+		if err != nil {
+			diagnostics.AddError("Unable to select Hermes toolset provider", err.Error())
+			return false
+		}
+		if result.NeedsNousAuth {
+			diagnostics.AddWarning(
+				"Hermes toolset provider is not entitled",
+				fmt.Sprintf("Hermes saved the selection but reports that %q needs Nous Portal access (%s) before it activates. Sign in through Hermes; this provider cannot do that.", provider, result.Feature),
+			)
+		}
+	}
+	if model != "" && (providerChanged || model != stringValue(prior.Model)) {
+		if err := r.client.SetToolsetModel(ctx, profile, name, provider, model); err != nil {
+			diagnostics.AddError("Unable to select Hermes toolset model", err.Error())
+			return false
+		}
+	}
+	return true
+}
+
 func (r *Resource) ensureClient(diagnostics *diag.Diagnostics) bool {
 	if r.client != nil {
 		return true
@@ -228,12 +269,49 @@ func (r *Resource) readIntoState(ctx context.Context, profile, name string, stat
 		return
 	}
 	setRemoteState(ctx, &current, profile, remote, diagnostics)
+	// The provider and model are only read back when the configuration
+	// manages them, which also keeps refreshes from asking Hermes for
+	// provider matrices (it may contact the Nous Portal) needlessly.
+	if !current.Provider.IsNull() && !current.Provider.IsUnknown() {
+		remoteConfig, err := r.client.GetToolsetConfig(ctx, profile, name)
+		if err != nil {
+			diagnostics.AddError("Unable to read Hermes toolset provider", err.Error())
+			return
+		}
+		current.Provider = stringPointerValue(remoteConfig.ActiveProvider)
+	}
+	if !current.Model.IsNull() && !current.Model.IsUnknown() {
+		remoteModels, err := r.client.GetToolsetModels(ctx, profile, name, stringValue(current.Provider))
+		if err != nil {
+			diagnostics.AddError("Unable to read Hermes toolset model", err.Error())
+			return
+		}
+		current.Model = stringPointerValue(remoteModels.Current)
+	}
 	diagnostics.Append(state.Set(ctx, &current)...)
+}
+
+func stringPointerValue(value *string) types.String {
+	if value == nil || strings.TrimSpace(*value) == "" {
+		return types.StringNull()
+	}
+	return types.StringValue(*value)
 }
 
 func validateConfig(config resourceModel) error {
 	if config.Profile.IsUnknown() || config.Name.IsUnknown() || config.Enabled.IsUnknown() {
 		return nil
+	}
+	if !config.Provider.IsNull() && !config.Provider.IsUnknown() && strings.TrimSpace(config.Provider.ValueString()) == "" {
+		return fmt.Errorf("backend_provider must not be empty; omit it to leave the selection untouched")
+	}
+	if !config.Model.IsNull() && !config.Model.IsUnknown() {
+		if strings.TrimSpace(config.Model.ValueString()) == "" {
+			return fmt.Errorf("model must not be empty; omit it to leave the selection untouched")
+		}
+		if name := stringValue(config.Name); name != "image_gen" && name != "video_gen" {
+			return fmt.Errorf("model is only supported for the image_gen and video_gen toolsets")
+		}
 	}
 	if !toolsetProfilePattern.MatchString(stringValue(config.Profile)) {
 		return fmt.Errorf("profile must be a lowercase name with letters, numbers, underscores, or hyphens")

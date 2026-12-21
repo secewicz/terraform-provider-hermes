@@ -26,7 +26,7 @@ func TestClientManagesAgentPlugin(t *testing.T) {
 			if err := json.NewDecoder(request.Body).Decode(&body); err != nil {
 				t.Errorf("decode plugin install: %v", err)
 			}
-			if body.Identifier != "example/calendar" || !body.Enable || body.Force || body.Ref != "" {
+			if body.Identifier != "example/calendar" || !body.Enable || body.Force || body.Ref != "" || body.InspectedSHA != "" {
 				t.Errorf("plugin install = %#v, want reviewed default install", body)
 			}
 			response.Header().Set("Content-Type", "application/json")

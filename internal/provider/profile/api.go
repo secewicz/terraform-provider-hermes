@@ -11,5 +11,6 @@ type profileClient interface {
 	CreateProfile(context.Context, hermes.CreateProfileRequest) error
 	RenameProfile(context.Context, string, string) error
 	UpdateProfileDescription(context.Context, string, string) error
+	SetProfileModel(context.Context, string, string, string) error
 	DeleteProfile(context.Context, string) error
 }
