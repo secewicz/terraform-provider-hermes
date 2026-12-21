@@ -18,34 +18,48 @@ bodies were not compared, and nothing here was run against a live Hermes.
   Capabilities, Hermes Market). The routes kept their names: `/api/profiles`,
   `/api/cron/jobs`, `/api/mcp/servers`, `/api/skills`.
 
-## Fields and routes on managed surfaces that the provider does not expose
+## Surfaces added after the audit
 
-"New" marks what Hermes added after `v0.21.6`; the rest already existed.
+Every resource below follows the handlers and request models of `v1.0.8`.
+None has been run against a live Hermes.
 
-| Resource | Hermes surface | Provider |
-| --- | --- | --- |
-| `hermes_cron_job` | New: `timezone`, `grace_minutes`, `catch_up`, `wrap_response` | exposed |
-| `hermes_profile` | New: `soul`, `mirror_credentials`, `share_auth` on create. Existing: `PUT /api/profiles/{name}/description`, `PUT /api/profiles/{name}/model` | not exposed (`hermes_profile_soul` covers SOUL.md) |
-| `hermes_mcp_server` | New: `PUT /api/mcp/servers/{name}/tools` (`include`, `exclude`) | not exposed |
-| `hermes_skill` | New: `PUT /api/skills/lock` | not exposed |
-| `hermes_toolset` | Existing: `PUT .../provider`, `.../model`, `.../env`, `GET .../config` | toggle only |
-| `hermes_plugin` | New: `inspected_sha`, `capability_consent` on install; plugin auto-update | not exposed |
+| Hermes routes | Resource |
+| --- | --- |
+| Cron `timezone`, `grace_minutes`, `catch_up`, `wrap_response` | `hermes_cron_job` |
+| `/api/webhooks` | `hermes_webhook` |
+| `/api/env` | `hermes_env_var` |
+| `/api/credentials/pool` | `hermes_credential` (manual API-key entries) |
+| `/api/ops/hooks` | `hermes_hook` |
+| `/api/memory/provider` | `hermes_memory_provider` |
+| `/api/tools/terminal/backend` | `hermes_terminal_backend` |
+| `/api/curator/paused` | `hermes_curator` |
+| `/api/delegation/backend`, `.../model_map`, `.../profile_routes` | `hermes_delegation_routing` |
+| `/api/model/moa` | `hermes_model_moa` |
+| `/api/gateway-connections` | `hermes_gateway_connection` (remote, token sign-in) |
+| `/api/hermes/update/channel` | `hermes_update_channel` |
+| `/api/dashboard/plugins/auto-update` | `hermes_plugin_auto_update` |
+| `/api/shared-metrics/consent` | `hermes_shared_metrics_consent` |
+| `PUT /api/mcp/servers/{name}/tools` | `tools_include`, `tools_exclude` on `hermes_mcp_server` |
+| `PUT /api/skills/lock` | `locked` on `hermes_skill` |
+| `PUT /api/profiles/{name}/model` | `model`, `model_provider` on `hermes_profile` |
+| `PUT /api/tools/toolsets/{name}/provider`, `.../model` | `backend_provider`, `model` on `hermes_toolset` |
+| `inspected_sha` on plugin install | `inspected_sha` on `hermes_plugin` |
 
-## Configuration surfaces with no resource
+## Still not managed, and why
 
-| Hermes routes | Possible resource | Note |
-| --- | --- | --- |
-| `/api/env` | `hermes_env_var` | values are secrets; needs the `env_from` pattern used by messaging |
-| `/api/memory/provider`, `/api/memory/providers/{name}/config` | `hermes_memory_provider` | |
-| `/api/delegation/backend`, `.../model_map`, `.../profile_routes` | `hermes_delegation_routing` | new in 1.0 |
-| `/api/model/moa`, `/api/model/auxiliary` | `hermes_model_moa` | singleton setting |
-| `/api/tools/terminal/backend` | `hermes_terminal_backend` | singleton setting |
-| `/api/curator/paused` | `hermes_curator` | singleton setting |
-| `/api/ops/hooks` | `hermes_hook` | shell hooks: a code-execution boundary |
-| `/api/credentials/pool` | `hermes_credential` | secrets |
-| `/api/mcp/catalog/install`, `/api/messaging/catalog/{name}/install` | catalog installs | |
-| `/api/gateway-connections` | `hermes_gateway_connection` | includes SSH and OAuth flows |
-| `/api/hermes/update/channel`, `/api/dashboard/plugins/auto-update`, `/api/shared-metrics/consent` | instance settings | |
+| Hermes surface | Reason |
+| --- | --- |
+| `/api/memory/providers/{name}/config`, `/setup` | values can be secrets and setup runs code |
+| `/api/tools/toolsets/{name}/env`, post-setup | secrets; post-setup starts a Hermes-side action |
+| Plugin `capability_consent` | needs a hash from the interactive review dialog |
+| `/api/mcp/catalog/install` | Hermes answers 410: the MCP catalog was removed |
+| `/api/messaging/catalog/{name}/install` | installs third-party code and has no uninstall route |
+| SSH, Cloud and OAuth gateway connections | need an interactive sign-in |
+| OAuth and env-seeded credential pool entries | interactive, or re-created by Hermes from their source |
+| Delegation route keys `request_overrides`, `fallback_providers`, backend-declared keys | shapes are not fixed by Hermes; a managed block drops them |
+| `/api/model/auxiliary` | not built |
+| Profile create options `mirror_credentials`, `share_auth` | not built |
+| Webhook `script` and per-webhook chat target | run code or need a chat id lookup |
 
 ## Deliberately outside a Terraform provider
 

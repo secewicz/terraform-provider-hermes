@@ -40,6 +40,16 @@ func resourceSchema(_ context.Context, _ resource.SchemaRequest) schema.Schema {
 				Description:         "Whether Hermes should enable this toolset.",
 				MarkdownDescription: "Whether Hermes should enable this toolset.",
 			},
+			"backend_provider": schema.StringAttribute{
+				Optional:            true,
+				Description:         "Name of the backend provider Hermes should use for this toolset, as listed in its provider picker.",
+				MarkdownDescription: "Name of the backend provider Hermes should use for this toolset, as listed in its provider picker (for example a web search or image generation backend). Only the selection is written: credentials are not managed here, and the provider's post-setup action is never run. Omit to leave the selection untouched.",
+			},
+			"model": schema.StringAttribute{
+				Optional:            true,
+				Description:         "Backend model for an image_gen or video_gen toolset, validated by Hermes against the provider's catalog.",
+				MarkdownDescription: "Backend model for the `image_gen` or `video_gen` toolset, validated by Hermes against the provider's catalog. Other toolsets have no model catalog and refuse it. Applies to the provider set in `backend_provider`, or to the active one when that is omitted. Omit to leave the selection untouched.",
+			},
 			"label": schema.StringAttribute{
 				Computed: true,
 			},

@@ -44,6 +44,14 @@ func resourceSchema(_ context.Context, _ resource.SchemaRequest) schema.Schema {
 				Description:         "Optional full 40-character commit SHA for a custom source.",
 				MarkdownDescription: "Optional full 40-character commit SHA for a custom source. Tags and branch names are intentionally not accepted.",
 			},
+			"inspected_sha": schema.StringAttribute{
+				Optional: true,
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.RequiresReplace(),
+				},
+				Description:         "Full 40-character commit SHA a reviewer approved for a catalog install. Hermes refuses the install when the catalog entry has been re-pinned since.",
+				MarkdownDescription: "Full 40-character commit SHA a reviewer approved for a `catalog_name` install. Hermes refuses the install when the catalog entry has been re-pinned to another commit since, the same check its install dialog makes. Custom sources are already pinned by `ref`, so this cannot be combined with `identifier`. It is only checked while installing: changing it replaces the plugin. Capability consent is not managed by this provider.",
+			},
 			"force": schema.BoolAttribute{
 				Optional: true,
 				Computed: true,

@@ -20,6 +20,14 @@ resource "hermes_skill" "morning_brief" {
   name    = "morning-brief"
   enabled = true
 }
+
+# Keep the agent from editing a skill you maintain by hand.
+resource "hermes_skill" "house_rules" {
+  profile = "default"
+  name    = "house-rules"
+  enabled = true
+  locked  = true
+}
 ```
 
 Hermes currently omits disabled skills from its inventory endpoint. Create or
@@ -34,6 +42,10 @@ disables an existing skill and never deletes its files.
 - `enabled` (Boolean) Whether Hermes should include this skill in its active skill inventory.
 - `name` (String) Hermes skill name, including a qualified `plugin:skill` or `category/name` name when applicable.
 - `profile` (String) Lowercase Hermes profile that owns the skill. Use `default` explicitly when intended.
+
+### Optional
+
+- `locked` (Boolean) Whether the skill is locked against edits by the Hermes agent (the same record as `hermes curator lock`). Your own edits stay allowed. Omit to leave the lock untouched and unmanaged; removing the attribute later does not unlock the skill, and destroy does not change it. Hermes does not list disabled skills, so the lock of a disabled skill cannot be read back.
 
 ### Read-Only
 

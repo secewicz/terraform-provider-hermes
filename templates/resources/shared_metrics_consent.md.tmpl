@@ -1,0 +1,31 @@
+---
+page_title: "{{.Name}} {{.Type}} - {{.RenderedProviderName}}"
+subcategory: "Settings"
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# `hermes_shared_metrics_consent` Resource
+
+Records one profile's answer to Hermes' shared-metrics offer. The API route is
+`/api/shared-metrics/consent`; the Hermes app asks the question in a strip
+above the composer and in Settings, Safety.
+
+## Example Usage
+
+{{tffile "examples/resources/shared_metrics_consent/example_1.tf"}}
+
+This is a privacy consent. Hermes collects bounded counters (activity,
+outcomes, error classes and similar, never prompts, files or paths) when
+`enabled` is true, and sends them to Nous once a day when `send` is true as
+well. Only declare this resource if you mean to answer for the profile. A
+profile that has not answered yet is not in state, and a profile Hermes asks
+again is dropped from state on refresh so the next apply records the answer.
+
+Destroying the resource only removes it from state: a consent is never granted
+or withdrawn as a side effect of removing a resource, so change `enabled` to
+`false` first to turn collection off. Hermes refuses to save the answer on an
+install whose configuration is managed by a package manager. Import with
+`terraform import hermes_shared_metrics_consent.assistant assistant`.
+
+{{ .SchemaMarkdown | trimspace }}

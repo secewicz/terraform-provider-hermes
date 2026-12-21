@@ -30,25 +30,37 @@ func TestProviderMetadataAndResources(t *testing.T) {
 	}
 
 	resources := instance.Resources(context.Background())
-	if len(resources) != 15 {
-		t.Fatalf("registered resource count = %d, want model assignment, profile, custom provider, MCP, messaging, cron, plugin, skill, skill installation, toolset, profile soul, custom skill, skill file, team file, and webhook", len(resources))
+	if len(resources) != 27 {
+		t.Fatalf("registered resource count = %d, want model assignment, profile, custom provider, MCP, messaging, cron, plugin, skill, skill installation, toolset, profile soul, custom skill, skill file, team file, webhook, memory provider, terminal backend, and curator", len(resources))
 	}
 	wantResources := map[string]bool{
-		"hermes_model_assignment":   false,
-		"hermes_profile":            false,
-		"hermes_mcp_server":         false,
-		"hermes_messaging_platform": false,
-		"hermes_cron_job":           false,
-		"hermes_custom_provider":    false,
-		"hermes_plugin":             false,
-		"hermes_skill":              false,
-		"hermes_skill_installation": false,
-		"hermes_toolset":            false,
-		"hermes_profile_soul":       false,
-		"hermes_custom_skill":       false,
-		"hermes_skill_file":         false,
-		"hermes_team_file":          false,
-		"hermes_webhook":            false,
+		"hermes_model_assignment":       false,
+		"hermes_profile":                false,
+		"hermes_mcp_server":             false,
+		"hermes_messaging_platform":     false,
+		"hermes_cron_job":               false,
+		"hermes_custom_provider":        false,
+		"hermes_plugin":                 false,
+		"hermes_skill":                  false,
+		"hermes_skill_installation":     false,
+		"hermes_toolset":                false,
+		"hermes_profile_soul":           false,
+		"hermes_custom_skill":           false,
+		"hermes_skill_file":             false,
+		"hermes_team_file":              false,
+		"hermes_webhook":                false,
+		"hermes_memory_provider":        false,
+		"hermes_terminal_backend":       false,
+		"hermes_curator":                false,
+		"hermes_gateway_connection":     false,
+		"hermes_update_channel":         false,
+		"hermes_plugin_auto_update":     false,
+		"hermes_shared_metrics_consent": false,
+		"hermes_delegation_routing":     false,
+		"hermes_model_moa":              false,
+		"hermes_env_var":                false,
+		"hermes_credential":             false,
+		"hermes_hook":                   false,
 	}
 	for _, factory := range resources {
 		var resourceMetadata frameworkresource.MetadataResponse

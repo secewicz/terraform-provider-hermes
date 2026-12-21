@@ -13,14 +13,22 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/content"
+	"github.com/secewicz/terraform-provider-hermes/internal/provider/credential"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/cron"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/custom"
+	"github.com/secewicz/terraform-provider-hermes/internal/provider/delegation"
+	"github.com/secewicz/terraform-provider-hermes/internal/provider/envvar"
+	"github.com/secewicz/terraform-provider-hermes/internal/provider/gatewayconnection"
+	"github.com/secewicz/terraform-provider-hermes/internal/provider/hook"
+	"github.com/secewicz/terraform-provider-hermes/internal/provider/instancesettings"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/mcp"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/messaging"
+	"github.com/secewicz/terraform-provider-hermes/internal/provider/moa"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/model"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/modeloptions"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/plugin"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/profile"
+	"github.com/secewicz/terraform-provider-hermes/internal/provider/settings"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/skill"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/skillinstallation"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/status"
@@ -107,6 +115,18 @@ func (p *Provider) Resources(_ context.Context) []func() resource.Resource {
 		content.NewTeamFileResource,
 		content.NewSkillFileResource,
 		webhook.NewResource,
+		settings.NewMemoryProviderResource,
+		settings.NewTerminalBackendResource,
+		settings.NewCuratorResource,
+		gatewayconnection.NewResource,
+		instancesettings.NewUpdateChannelResource,
+		instancesettings.NewPluginAutoUpdateResource,
+		instancesettings.NewSharedMetricsConsentResource,
+		delegation.NewResource,
+		moa.NewResource,
+		envvar.NewResource,
+		credential.NewResource,
+		hook.NewResource,
 	}
 }
 

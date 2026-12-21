@@ -83,6 +83,20 @@ func (c *Client) UpdateProfileDescription(ctx context.Context, name, description
 	return c.requestJSON(ctx, http.MethodPut, profilePath(name)+"/description", "", body, nil)
 }
 
+// SetProfileModel assigns the main model of one profile. Hermes validates
+// the pair against its model catalog, may normalize it, and writes it to that
+// profile's config.yaml without touching the dashboard's own profile.
+func (c *Client) SetProfileModel(ctx context.Context, name, provider, model string) error {
+	c.writeMu.Lock()
+	defer c.writeMu.Unlock()
+
+	body := struct {
+		Provider string `json:"provider"`
+		Model    string `json:"model"`
+	}{Provider: provider, Model: model}
+	return c.requestJSON(ctx, http.MethodPut, profilePath(name)+"/model", "", body, nil)
+}
+
 // DeleteProfile permanently deletes a named profile. Callers should reject
 // the default profile before invoking this method.
 func (c *Client) DeleteProfile(ctx context.Context, name string) error {

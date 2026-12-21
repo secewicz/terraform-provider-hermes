@@ -20,7 +20,7 @@ func TestSchemaContract(t *testing.T) {
 	if diagnostics := response.Schema.ValidateImplementation(context.Background()); diagnostics.HasError() {
 		t.Fatalf("schema validation diagnostics: %v", diagnostics)
 	}
-	for _, name := range []string{"id", "identifier", "catalog_name", "ref", "force", "enabled", "name", "version", "description", "source", "runtime_status", "has_dashboard_manifest", "can_remove", "can_update_git", "auth_required", "auth_command", "user_hidden", "removed_reason"} {
+	for _, name := range []string{"id", "identifier", "catalog_name", "ref", "inspected_sha", "force", "enabled", "name", "version", "description", "source", "runtime_status", "has_dashboard_manifest", "can_remove", "can_update_git", "auth_required", "auth_command", "user_hidden", "removed_reason"} {
 		if _, ok := response.Schema.Attributes[name]; !ok {
 			t.Fatalf("plugin schema is missing %q", name)
 		}
@@ -107,6 +107,7 @@ func TestResourceCreateUpdateAndDelete(t *testing.T) {
 
 type fakePluginClient struct {
 	plugins      []hermes.AgentPlugin
+	lastInstall  hermes.AgentPluginInstallRequest
 	installCalls int
 	deleteCalls  int
 	lastEnabled  *bool
@@ -118,6 +119,7 @@ func (f *fakePluginClient) ListAgentPlugins(context.Context) ([]hermes.AgentPlug
 
 func (f *fakePluginClient) InstallAgentPlugin(_ context.Context, request hermes.AgentPluginInstallRequest) (hermes.AgentPluginMutationResult, error) {
 	f.installCalls++
+	f.lastInstall = request
 	return hermes.AgentPluginMutationResult{OK: true, PluginName: "calendar", Enabled: request.Enable}, nil
 }
 
@@ -159,6 +161,7 @@ func pluginTerraformValue(model resourceModel) map[string]tftypes.Value {
 		"identifier":             terraformString(model.Identifier),
 		"catalog_name":           terraformString(model.CatalogName),
 		"ref":                    terraformString(model.Ref),
+		"inspected_sha":          terraformString(model.InspectedSHA),
 		"force":                  terraformBool(model.Force),
 		"enabled":                terraformBool(model.Enabled),
 		"name":                   terraformString(model.Name),
@@ -188,4 +191,51 @@ func terraformBool(value types.Bool) tftypes.Value {
 		return tftypes.NewValue(tftypes.Bool, nil)
 	}
 	return tftypes.NewValue(tftypes.Bool, value.ValueBool())
+}
+
+func TestInspectedSHAValidation(t *testing.T) {
+	sha := "0123456789abcdef0123456789abcdef01234567"
+	valid := resourceModel{CatalogName: types.StringValue("calendar"), InspectedSHA: types.StringValue(sha), Enabled: types.BoolValue(true), Force: types.BoolValue(false)}
+	if err := validateConfig(valid); err != nil {
+		t.Fatalf("catalog install with a reviewed commit: %v", err)
+	}
+	for _, test := range []struct {
+		name   string
+		mutate func(*resourceModel)
+	}{
+		{"short", func(m *resourceModel) { m.InspectedSHA = types.StringValue("main") }},
+		{"empty", func(m *resourceModel) { m.InspectedSHA = types.StringValue("") }},
+		{"with custom source", func(m *resourceModel) {
+			m.CatalogName = types.StringNull()
+			m.Identifier = types.StringValue("example/calendar")
+			m.Ref = types.StringValue(sha)
+		}},
+	} {
+		candidate := valid
+		test.mutate(&candidate)
+		if err := validateConfig(candidate); err == nil {
+			t.Errorf("%s: validateConfig succeeded, want an error", test.name)
+		}
+	}
+}
+
+func TestInstallForwardsInspectedSHA(t *testing.T) {
+	sha := "0123456789abcdef0123456789abcdef01234567"
+	client := &fakePluginClient{plugins: []hermes.AgentPlugin{{Name: "calendar", RuntimeStatus: "enabled", CanRemove: true}}}
+	instance := &Resource{client: client}
+	plan := resourceModel{CatalogName: types.StringValue("calendar"), InspectedSHA: types.StringValue(sha), Force: types.BoolValue(false), Enabled: types.BoolValue(true)}
+	state := pluginState(t, plan)
+	create := frameworkresource.CreateResponse{State: state}
+	instance.Create(context.Background(), frameworkresource.CreateRequest{Plan: tfsdk.Plan(state)}, &create)
+	if create.Diagnostics.HasError() {
+		t.Fatalf("Create diagnostics: %v", create.Diagnostics)
+	}
+	if client.lastInstall.InspectedSHA != sha || client.lastInstall.CatalogName != "calendar" || client.lastInstall.Ref != "" {
+		t.Fatalf("install request = %#v, want the catalog name with the reviewed commit", client.lastInstall)
+	}
+	var created resourceModel
+	create.Diagnostics.Append(create.State.Get(context.Background(), &created)...)
+	if create.Diagnostics.HasError() || created.InspectedSHA.ValueString() != sha {
+		t.Fatalf("created state = %#v (%v), want inspected_sha kept in state", created, create.Diagnostics)
+	}
 }

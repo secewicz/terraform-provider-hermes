@@ -1,0 +1,44 @@
+---
+page_title: "{{.Name}} {{.Type}} - {{.RenderedProviderName}}"
+subcategory: "Models"
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# `hermes_delegation_routing` Resource
+
+Manages how one Hermes profile delegates work to subagents: which delegation
+backend runs them, the named model routes of the `model_map` backend and the
+profile routes of the `profile_routes` backend. It wraps
+`GET /api/delegation/routing`, `PUT /api/delegation/backend`,
+`PUT /api/delegation/backends/model_map` and
+`PUT /api/delegation/backends/profile_routes`.
+
+## Example Usage
+
+{{tffile "examples/resources/delegation_routing/example_1.tf"}}
+
+Each route block is optional and independent. A block that is set is written
+to Hermes as a whole, so a route removed from the configuration is deleted;
+a block that is omitted is left alone. The route blocks are written before the
+backend is selected, and Hermes refuses a backend that cannot run for the
+profile.
+
+A route's API key is read from the environment variable named by
+`api_key_env` while Terraform applies, sent to Hermes and never written to
+state. Hermes returns only a redacted preview of stored keys, so a key changed
+outside Terraform is not detected. A route without `api_key_env` is written
+without a key.
+
+Route fields this provider does not model (`request_overrides`,
+`fallback_providers`, `profile`, and keys declared by third-party backends) are
+replaced when a block is written, because Hermes replaces the block. The
+resource does not install or enable delegation plugins.
+
+Hermes has no way to delete routes or to restore the previous backend, so
+destroying the resource only removes it from state and prints a warning.
+Import with `terraform import hermes_delegation_routing.assistant assistant`;
+only `backend` is read, so declare the route blocks in the configuration and
+apply to adopt them.
+
+{{ .SchemaMarkdown | trimspace }}

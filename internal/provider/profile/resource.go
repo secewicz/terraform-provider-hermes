@@ -57,6 +57,30 @@ func (r *Resource) ValidateConfig(ctx context.Context, request resource.Validate
 	if err := validateName(config.Name); err != nil {
 		response.Diagnostics.AddError("Invalid Hermes profile", err.Error())
 	}
+	if err := validateModel(config); err != nil {
+		response.Diagnostics.AddError("Invalid Hermes profile", err.Error())
+	}
+}
+
+// validateModel requires the provider and the model to be set together,
+// because the Hermes route refuses a request that lacks either.
+func validateModel(config resourceModel) error {
+	if config.Model.IsUnknown() || config.ModelProvider.IsUnknown() {
+		return nil
+	}
+	hasModel := !config.Model.IsNull()
+	hasProvider := !config.ModelProvider.IsNull()
+	if hasModel != hasProvider {
+		return fmt.Errorf("model and model_provider must be set together")
+	}
+	if hasModel && (optionalString(config.Model) == "" || optionalString(config.ModelProvider) == "") {
+		return fmt.Errorf("model and model_provider must not be empty")
+	}
+	return nil
+}
+
+func modelConfigured(model, provider types.String) bool {
+	return optionalString(model) != "" && optionalString(provider) != ""
 }
 
 func (r *Resource) Configure(_ context.Context, request resource.ConfigureRequest, response *resource.ConfigureResponse) {
@@ -93,9 +117,23 @@ func (r *Resource) Create(ctx context.Context, request resource.CreateRequest, r
 		response.Diagnostics.AddError("Invalid Hermes profile", err.Error())
 		return
 	}
+	if err := validateModel(plan); err != nil {
+		response.Diagnostics.AddError("Invalid Hermes profile", err.Error())
+		return
+	}
 	if err := r.client.CreateProfile(ctx, createRequest(plan)); err != nil {
 		response.Diagnostics.AddError("Unable to create Hermes profile", err.Error())
 		return
+	}
+	if modelConfigured(plan.Model, plan.ModelProvider) {
+		if err := r.client.SetProfileModel(ctx, optionalString(plan.Name), optionalString(plan.ModelProvider), optionalString(plan.Model)); err != nil {
+			// Do not leave a half-configured profile behind that Terraform has no state for.
+			if deleteErr := r.client.DeleteProfile(ctx, optionalString(plan.Name)); deleteErr != nil && !hermes.IsNotFound(deleteErr) {
+				err = fmt.Errorf("%w (rolling back the new profile also failed: %w)", err, deleteErr)
+			}
+			response.Diagnostics.AddError("Unable to set Hermes profile model", err.Error())
+			return
+		}
 	}
 	response.Diagnostics.Append(response.State.Set(ctx, &plan)...)
 	if response.Diagnostics.HasError() {
@@ -152,6 +190,17 @@ func (r *Resource) Update(ctx context.Context, request resource.UpdateRequest, r
 	if optionalString(plan.Description) != optionalString(state.Description) {
 		if err := r.client.UpdateProfileDescription(ctx, currentName, optionalString(plan.Description)); err != nil {
 			response.Diagnostics.AddError("Unable to update Hermes profile description", err.Error())
+			return
+		}
+	}
+	if err := validateModel(plan); err != nil {
+		response.Diagnostics.AddError("Invalid Hermes profile", err.Error())
+		return
+	}
+	if modelConfigured(plan.Model, plan.ModelProvider) &&
+		(optionalString(plan.Model) != optionalString(state.Model) || optionalString(plan.ModelProvider) != optionalString(state.ModelProvider)) {
+		if err := r.client.SetProfileModel(ctx, currentName, optionalString(plan.ModelProvider), optionalString(plan.Model)); err != nil {
+			response.Diagnostics.AddError("Unable to set Hermes profile model", err.Error())
 			return
 		}
 	}
@@ -265,7 +314,9 @@ func findProfile(profiles []hermes.Profile, name string) (hermes.Profile, bool) 
 func setRemoteState(state *resourceModel, profile hermes.Profile) {
 	state.ID = types.StringValue(profile.Name)
 	state.Name = types.StringValue(profile.Name)
-	state.Description = types.StringValue(profile.Description)
+	if profile.Description != "" || !state.Description.IsNull() {
+		state.Description = types.StringValue(profile.Description)
+	}
 	state.IsDefault = types.BoolValue(profile.IsDefault)
 	state.Model = stringPointerValue(profile.Model)
 	state.ModelProvider = stringPointerValue(profile.Provider)
