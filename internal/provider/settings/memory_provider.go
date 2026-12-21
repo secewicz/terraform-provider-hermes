@@ -48,7 +48,7 @@ func (r *MemoryProviderResource) Metadata(_ context.Context, _ resource.Metadata
 
 func (r *MemoryProviderResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Selects the memory provider a Hermes profile uses. Destroying it switches the profile back to the built-in memory store. Provider settings and credentials are not managed.",
+		Description: "Selects the memory provider a Hermes profile uses. Destroying it switches the profile back to the built-in memory store. Provider settings are managed by hermes_memory_provider_config.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:      true,

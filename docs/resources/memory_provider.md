@@ -2,7 +2,7 @@
 page_title: "hermes_memory_provider Resource - hermes"
 subcategory: "Settings"
 description: |-
-  Selects the memory provider a Hermes profile uses. Destroying it switches the profile back to the built-in memory store. Provider settings and credentials are not managed.
+  Selects the memory provider a Hermes profile uses. Destroying it switches the profile back to the built-in memory store. Provider settings are managed by hermes_memory_provider_config.
 ---
 
 # `hermes_memory_provider` Resource
