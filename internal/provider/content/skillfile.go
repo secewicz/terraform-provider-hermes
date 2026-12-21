@@ -33,7 +33,7 @@ func (r *SkillFileResource) Metadata(_ context.Context, _ resource.MetadataReque
 
 func (r *SkillFileResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Manages one text file of a skill (SKILL.md or a reference file) under <profile home>/skills/vendor/. Unlike hermes_custom_skill it does not apply the 60-character description limit and can carry extra files.",
+		Description: "Manages one text file of a skill (SKILL.md or a reference file) under skills/vendor/ in the profile home. Unlike hermes_custom_skill it does not apply the 60-character description limit and can carry extra files.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{Computed: true},
 			"profile": schema.StringAttribute{
