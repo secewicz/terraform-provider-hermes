@@ -24,7 +24,7 @@ bodies were not compared, and nothing here was run against a live Hermes.
 
 | Resource | Hermes surface | Provider |
 | --- | --- | --- |
-| `hermes_cron_job` | New: `timezone`, `grace_minutes`, `catch_up`, `wrap_response` | not exposed |
+| `hermes_cron_job` | New: `timezone`, `grace_minutes`, `catch_up`, `wrap_response` | exposed |
 | `hermes_profile` | New: `soul`, `mirror_credentials`, `share_auth` on create. Existing: `PUT /api/profiles/{name}/description`, `PUT /api/profiles/{name}/model` | not exposed (`hermes_profile_soul` covers SOUL.md) |
 | `hermes_mcp_server` | New: `PUT /api/mcp/servers/{name}/tools` (`include`, `exclude`) | not exposed |
 | `hermes_skill` | New: `PUT /api/skills/lock` | not exposed |
@@ -35,7 +35,6 @@ bodies were not compared, and nothing here was run against a live Hermes.
 
 | Hermes routes | Possible resource | Note |
 | --- | --- | --- |
-| `/api/webhooks`, `/api/webhooks/{name}`, `.../enabled` | `hermes_webhook` | full create/read/delete |
 | `/api/env` | `hermes_env_var` | values are secrets; needs the `env_from` pattern used by messaging |
 | `/api/memory/provider`, `/api/memory/providers/{name}/config` | `hermes_memory_provider` | |
 | `/api/delegation/backend`, `.../model_map`, `.../profile_routes` | `hermes_delegation_routing` | new in 1.0 |

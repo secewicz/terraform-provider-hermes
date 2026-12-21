@@ -25,6 +25,7 @@ import (
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/skillinstallation"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/status"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/toolset"
+	"github.com/secewicz/terraform-provider-hermes/internal/provider/webhook"
 )
 
 const (
@@ -105,6 +106,7 @@ func (p *Provider) Resources(_ context.Context) []func() resource.Resource {
 		content.NewSkillResource,
 		content.NewTeamFileResource,
 		content.NewSkillFileResource,
+		webhook.NewResource,
 	}
 }
 

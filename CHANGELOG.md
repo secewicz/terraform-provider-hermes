@@ -17,3 +17,4 @@ All notable changes to this provider are documented here.
 - Publish under `registry.terraform.io/secewicz/hermes`.
 - Add `timezone`, `grace_minutes`, `catch_up`, and `wrap_response` to
   `hermes_cron_job` (Hermes 1.0).
+- Add the `hermes_webhook` resource.

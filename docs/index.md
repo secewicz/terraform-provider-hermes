@@ -43,6 +43,7 @@ The provider accepts `HERMES_DASHBOARD_URL`, `HERMES_DASHBOARD_USERNAME`, and `H
 - [`hermes_custom_skill`](resources/custom_skill.md) manages the SKILL.md of a custom skill.
 - [`hermes_skill_file`](resources/skill_file.md) manages one file of a vendored skill.
 - [`hermes_team_file`](resources/team_file.md) manages one shared team file.
+- [`hermes_webhook`](resources/webhook.md) manages a webhook subscription.
 
 ## Names in Hermes 1.0
 
