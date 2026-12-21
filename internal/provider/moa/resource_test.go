@@ -77,13 +77,13 @@ func TestMoaLifecycle(t *testing.T) {
 	fake, client := newFakeHermes(t)
 	instance := &Resource{client: client}
 
-	review := preset(nil)
+	review := presetValue(nil)
 	councilOverrides := map[string]tftypes.Value{}
-	councilOverrides["reference_temperature"] = number(0.7)
-	councilOverrides["reference_timeout"] = number(120)
+	councilOverrides["reference_temperature"] = numberValue(0.7)
+	councilOverrides["reference_timeout"] = numberValue(120)
 	councilOverrides["fanout"] = text("every_n:3")
 	councilOverrides["degraded_reference_policy"] = text("silent")
-	council := preset(councilOverrides)
+	council := presetValue(councilOverrides)
 	created := map[string]tftypes.Value{}
 	created["default_preset"] = text("review")
 	created["active_preset"] = text("council")
@@ -140,24 +140,24 @@ func TestMoaRefusesInvalidPlans(t *testing.T) {
 		return map[string]tftypes.Value{"default_preset": text("p"), "presets": presets(map[string]tftypes.Value{"p": value})}
 	}
 	slotOverride := func(key string, value tftypes.Value) tftypes.Value {
-		return preset(map[string]tftypes.Value{"aggregator": aggregatorValue(key, value)})
+		return presetValue(map[string]tftypes.Value{"aggregator": aggregatorValue(key, value)})
 	}
 	cases := map[string]map[string]tftypes.Value{}
 	cases["invalid profile"] = map[string]tftypes.Value{"profile": text("Assistant")}
 	cases["no presets"] = map[string]tftypes.Value{"presets": presets(nil)}
 	cases["default not listed"] = map[string]tftypes.Value{"default_preset": text("missing")}
 	cases["active not listed"] = map[string]tftypes.Value{"active_preset": text("missing")}
-	cases["no reference models"] = withPreset(preset(map[string]tftypes.Value{"reference_models": tftypes.NewValue(tftypes.List{ElementType: slotType}, []tftypes.Value{})}))
+	cases["no reference models"] = withPreset(presetValue(map[string]tftypes.Value{"reference_models": tftypes.NewValue(tftypes.List{ElementType: slotType}, []tftypes.Value{})}))
 	cases["recursive moa"] = withPreset(slotOverride("provider", text("MoA")))
 	cases["blank model"] = withPreset(slotOverride("model", text(" ")))
 	cases["unknown effort"] = withPreset(slotOverride("reasoning_effort", text("extreme")))
-	cases["bad fanout"] = withPreset(preset(map[string]tftypes.Value{"fanout": text("every_n:1")}))
-	cases["padded fanout"] = withPreset(preset(map[string]tftypes.Value{"fanout": text("every_n:03")}))
-	cases["bad policy"] = withPreset(preset(map[string]tftypes.Value{"degraded_reference_policy": text("quiet")}))
-	cases["zero timeout"] = withPreset(preset(map[string]tftypes.Value{"reference_timeout": number(0)}))
+	cases["bad fanout"] = withPreset(presetValue(map[string]tftypes.Value{"fanout": text("every_n:1")}))
+	cases["padded fanout"] = withPreset(presetValue(map[string]tftypes.Value{"fanout": text("every_n:03")}))
+	cases["bad policy"] = withPreset(presetValue(map[string]tftypes.Value{"degraded_reference_policy": text("quiet")}))
+	cases["zero timeout"] = withPreset(presetValue(map[string]tftypes.Value{"reference_timeout": numberValue(0)}))
 	for name, overrides := range cases {
 		fake, client := newFakeHermes(t)
-		base := plan(map[string]tftypes.Value{"default_preset": text("p"), "presets": presets(map[string]tftypes.Value{"p": preset(nil)})})
+		base := plan(map[string]tftypes.Value{"default_preset": text("p"), "presets": presets(map[string]tftypes.Value{"p": presetValue(nil)})})
 		for key, value := range overrides {
 			base[key] = value
 		}
@@ -200,7 +200,7 @@ func TestMoaImport(t *testing.T) {
 
 func text(value string) tftypes.Value { return tftypes.NewValue(tftypes.String, value) }
 
-func number(value float64) tftypes.Value { return tftypes.NewValue(tftypes.Number, value) }
+func numberValue(value float64) tftypes.Value { return tftypes.NewValue(tftypes.Number, value) }
 
 func slotValue(provider, modelName string) tftypes.Value {
 	values := map[string]tftypes.Value{}
@@ -221,7 +221,7 @@ func aggregatorValue(key string, value tftypes.Value) tftypes.Value {
 }
 
 // preset is a planned preset with defaults applied and optional values null.
-func preset(overrides map[string]tftypes.Value) tftypes.Value {
+func presetValue(overrides map[string]tftypes.Value) tftypes.Value {
 	null := tftypes.NewValue(tftypes.Number, nil)
 	slots := []tftypes.Value{slotValue("openrouter", "model-a"), slotValue("openai", "model-b")}
 	values := map[string]tftypes.Value{}
@@ -250,7 +250,7 @@ func plan(overrides map[string]tftypes.Value) map[string]tftypes.Value {
 	values["profile"] = text("assistant")
 	values["default_preset"] = text("review")
 	values["active_preset"] = text("")
-	values["presets"] = presets(map[string]tftypes.Value{"review": preset(nil)})
+	values["presets"] = presets(map[string]tftypes.Value{"review": presetValue(nil)})
 	for name, value := range overrides {
 		values[name] = value
 	}
