@@ -77,6 +77,7 @@ type PluginCapabilityConsent struct {
 	SHA  string `json:"sha"`
 	Hash string `json:"hash"`
 }
+
 // AgentPluginMutationResult is the sanitized result of an agent-plugin
 // lifecycle operation. Hermes may return warnings and missing environment
 // variable names, but never expose secret values here.
