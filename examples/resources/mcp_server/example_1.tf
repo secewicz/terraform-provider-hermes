@@ -14,3 +14,12 @@ resource "hermes_mcp_server" "tickets" {
   auth             = "header"
   bearer_token_env = "TICKETS_MCP_TOKEN"
 }
+
+# Expose only the tools you name. Use tools_exclude instead to hide some; the
+# two cannot be combined.
+resource "hermes_mcp_server" "search_only" {
+  profile       = "default"
+  name          = "search-only"
+  url           = "https://search-mcp.example.com/mcp"
+  tools_include = ["search", "fetch"]
+}

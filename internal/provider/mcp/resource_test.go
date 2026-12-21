@@ -2,8 +2,10 @@ package mcp
 
 import (
 	"context"
+	"errors"
 	"testing"
 
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	frameworkresource "github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -20,7 +22,7 @@ func TestSchemaContract(t *testing.T) {
 	if diagnostics := response.Schema.ValidateImplementation(context.Background()); diagnostics.HasError() {
 		t.Fatalf("schema validation diagnostics: %v", diagnostics)
 	}
-	for _, name := range []string{"id", "profile", "name", "url", "auth", "bearer_token_env", "enabled", "transport"} {
+	for _, name := range []string{"id", "profile", "name", "url", "auth", "bearer_token_env", "enabled", "tools_include", "tools_exclude", "transport"} {
 		if _, ok := response.Schema.Attributes[name]; !ok {
 			t.Fatalf("schema is missing %q", name)
 		}
@@ -201,8 +203,27 @@ func TestParseID(t *testing.T) {
 }
 
 type fakeMCPClient struct {
-	servers  []hermes.MCPServer
-	requests []hermes.MCPServerRequest
+	servers   []hermes.MCPServer
+	requests  []hermes.MCPServerRequest
+	toolCalls int
+	toolsErr  error
+}
+
+func (f *fakeMCPClient) SetMCPServerTools(_ context.Context, _, name string, include, exclude []string) error {
+	f.toolCalls++
+	if f.toolsErr != nil {
+		return f.toolsErr
+	}
+	for index := range f.servers {
+		if f.servers[index].Name == name {
+			filter := hermes.MCPToolsFilter{Include: include}
+			if include == nil {
+				filter.Exclude = exclude
+			}
+			f.servers[index].Tools = filter
+		}
+	}
+	return nil
 }
 
 func (f *fakeMCPClient) ListMCPServers(context.Context, string) ([]hermes.MCPServer, error) {
@@ -255,6 +276,8 @@ func mcpTerraformValue(model resourceModel) map[string]tftypes.Value {
 		"auth":             tftypes.NewValue(tftypes.String, terraformString(model.Auth)),
 		"bearer_token_env": tftypes.NewValue(tftypes.String, terraformString(model.BearerTokenEnv)),
 		"enabled":          tftypes.NewValue(tftypes.Bool, terraformBool(model.Enabled)),
+		"tools_include":    terraformList(model.ToolsInclude),
+		"tools_exclude":    terraformList(model.ToolsExclude),
 		"transport":        tftypes.NewValue(tftypes.String, terraformString(model.Transport)),
 	}
 }
@@ -266,9 +289,170 @@ func terraformString(value types.String) any {
 	return value.ValueString()
 }
 
+func terraformList(value types.List) tftypes.Value {
+	listType := tftypes.List{ElementType: tftypes.String}
+	if value.IsNull() {
+		return tftypes.NewValue(listType, nil)
+	}
+	elements := []tftypes.Value{}
+	for _, element := range value.Elements() {
+		elements = append(elements, tftypes.NewValue(tftypes.String, element.(types.String).ValueString()))
+	}
+	return tftypes.NewValue(listType, elements)
+}
+
+func stringsList(values ...string) types.List {
+	elements := []attr.Value{}
+	for _, value := range values {
+		elements = append(elements, types.StringValue(value))
+	}
+	return types.ListValueMust(types.StringType, elements)
+}
+
 func terraformBool(value types.Bool) any {
 	if value.IsNull() {
 		return nil
 	}
 	return value.ValueBool()
+}
+
+func TestToolsFilterLifecycle(t *testing.T) {
+	client := &fakeMCPClient{}
+	instance := &Resource{client: client}
+	plan := resourceModel{
+		Profile:      types.StringValue("assistant"),
+		Name:         types.StringValue("docs"),
+		URL:          types.StringValue("http://docs.example.com/mcp"),
+		Auth:         types.StringValue("none"),
+		Enabled:      types.BoolValue(true),
+		ToolsInclude: stringsList("search", "fetch"),
+		ToolsExclude: types.ListNull(types.StringType),
+	}
+	planState := mcpState(t, plan)
+	create := frameworkresource.CreateResponse{State: planState}
+	instance.Create(context.Background(), frameworkresource.CreateRequest{Plan: tfsdk.Plan(planState)}, &create)
+	if create.Diagnostics.HasError() {
+		t.Fatalf("Create diagnostics: %v", create.Diagnostics)
+	}
+	if client.toolCalls != 1 || len(client.servers[0].Tools.Include) != 2 {
+		t.Fatalf("tool calls = %d, filter = %#v, want one call with the include list", client.toolCalls, client.servers[0].Tools)
+	}
+	var created resourceModel
+	create.Diagnostics.Append(create.State.Get(context.Background(), &created)...)
+	if create.Diagnostics.HasError() || !created.ToolsInclude.Equal(plan.ToolsInclude) || !created.ToolsExclude.IsNull() {
+		t.Fatalf("created state = %#v (%v)", created, create.Diagnostics)
+	}
+
+	// Switch to an exclude list.
+	next := created
+	next.ToolsInclude = types.ListNull(types.StringType)
+	next.ToolsExclude = stringsList("danger")
+	nextState := mcpState(t, next)
+	update := frameworkresource.UpdateResponse{State: create.State}
+	instance.Update(context.Background(), frameworkresource.UpdateRequest{Plan: tfsdk.Plan(nextState), State: create.State}, &update)
+	if update.Diagnostics.HasError() {
+		t.Fatalf("Update diagnostics: %v", update.Diagnostics)
+	}
+	if client.toolCalls != 2 || client.servers[0].Tools.Include != nil || len(client.servers[0].Tools.Exclude) != 1 {
+		t.Fatalf("tool calls = %d, filter = %#v, want the exclude list only", client.toolCalls, client.servers[0].Tools)
+	}
+
+	// Removing both lists clears the filter.
+	cleared := next
+	cleared.ToolsExclude = types.ListNull(types.StringType)
+	clearedState := mcpState(t, cleared)
+	update = frameworkresource.UpdateResponse{State: update.State}
+	instance.Update(context.Background(), frameworkresource.UpdateRequest{Plan: tfsdk.Plan(clearedState), State: update.State}, &update)
+	if update.Diagnostics.HasError() {
+		t.Fatalf("Update diagnostics: %v", update.Diagnostics)
+	}
+	if client.toolCalls != 3 || client.servers[0].Tools.Include != nil || client.servers[0].Tools.Exclude != nil {
+		t.Fatalf("tool calls = %d, filter = %#v, want a cleared filter", client.toolCalls, client.servers[0].Tools)
+	}
+}
+
+func TestReadDetectsToolsFilterDrift(t *testing.T) {
+	client := &fakeMCPClient{servers: []hermes.MCPServer{{
+		Name: "docs", Transport: "http", URL: "http://docs/mcp", Auth: "none", Enabled: true,
+		Tools: hermes.MCPToolsFilter{Include: []string{"search"}},
+	}}}
+	instance := &Resource{client: client}
+	state := mcpState(t, resourceModel{
+		ID: types.StringValue("assistant:docs"), Profile: types.StringValue("assistant"), Name: types.StringValue("docs"),
+		URL: types.StringValue("http://docs/mcp"), Auth: types.StringValue("none"), Enabled: types.BoolValue(true),
+		ToolsInclude: types.ListNull(types.StringType), ToolsExclude: types.ListNull(types.StringType),
+	})
+	response := frameworkresource.ReadResponse{State: state}
+	instance.Read(context.Background(), frameworkresource.ReadRequest{State: state}, &response)
+	var read resourceModel
+	response.Diagnostics.Append(response.State.Get(context.Background(), &read)...)
+	if response.Diagnostics.HasError() || !read.ToolsInclude.Equal(stringsList("search")) {
+		t.Fatalf("read state = %#v (%v), want the remote include list", read, response.Diagnostics)
+	}
+}
+
+func TestReadKeepsOmittedToolsNullWhenHermesHasNoFilter(t *testing.T) {
+	client := &fakeMCPClient{servers: []hermes.MCPServer{{Name: "docs", Transport: "http", URL: "http://docs/mcp", Auth: "none", Enabled: true}}}
+	instance := &Resource{client: client}
+	state := mcpState(t, resourceModel{
+		ID: types.StringValue("assistant:docs"), Profile: types.StringValue("assistant"), Name: types.StringValue("docs"),
+		URL: types.StringValue("http://docs/mcp"), Auth: types.StringValue("none"), Enabled: types.BoolValue(true),
+		ToolsInclude: types.ListNull(types.StringType), ToolsExclude: types.ListNull(types.StringType),
+	})
+	response := frameworkresource.ReadResponse{State: state}
+	instance.Read(context.Background(), frameworkresource.ReadRequest{State: state}, &response)
+	var read resourceModel
+	response.Diagnostics.Append(response.State.Get(context.Background(), &read)...)
+	if response.Diagnostics.HasError() || !read.ToolsInclude.IsNull() || !read.ToolsExclude.IsNull() {
+		t.Fatalf("read state = %#v (%v), want null tool lists", read, response.Diagnostics)
+	}
+}
+
+func TestCreateRollsBackWhenToolsFilterFails(t *testing.T) {
+	client := &fakeMCPClient{toolsErr: errors.New("boom")}
+	instance := &Resource{client: client}
+	plan := mcpState(t, resourceModel{
+		Profile: types.StringValue("assistant"), Name: types.StringValue("docs"), URL: types.StringValue("http://docs/mcp"),
+		Auth: types.StringValue("none"), Enabled: types.BoolValue(true),
+		ToolsInclude: stringsList("search"), ToolsExclude: types.ListNull(types.StringType),
+	})
+	response := frameworkresource.CreateResponse{State: plan}
+	instance.Create(context.Background(), frameworkresource.CreateRequest{Plan: tfsdk.Plan(plan)}, &response)
+	if !response.Diagnostics.HasError() {
+		t.Fatal("Create succeeded although the tool filter failed")
+	}
+	if len(client.servers) != 0 {
+		t.Fatalf("servers = %#v, want the registration rolled back", client.servers)
+	}
+}
+
+func TestValidateToolsRefusals(t *testing.T) {
+	base := resourceModel{
+		Profile: types.StringValue("assistant"), Name: types.StringValue("docs"), URL: types.StringValue("https://docs/mcp"),
+		Auth: types.StringValue("none"), ToolsInclude: types.ListNull(types.StringType), ToolsExclude: types.ListNull(types.StringType),
+	}
+	for _, test := range []struct {
+		name   string
+		mutate func(*resourceModel)
+	}{
+		{"include with exclude", func(m *resourceModel) {
+			m.ToolsInclude = stringsList("a")
+			m.ToolsExclude = stringsList("b")
+		}},
+		{"empty exclude", func(m *resourceModel) { m.ToolsExclude = stringsList() }},
+		{"blank entry", func(m *resourceModel) { m.ToolsInclude = stringsList("") }},
+		{"whitespace entry", func(m *resourceModel) { m.ToolsExclude = stringsList(" a") }},
+		{"duplicate entry", func(m *resourceModel) { m.ToolsInclude = stringsList("a", "a") }},
+	} {
+		candidate := base
+		test.mutate(&candidate)
+		if err := validateConfig(candidate); err == nil {
+			t.Errorf("%s: validateConfig succeeded, want an error", test.name)
+		}
+	}
+	empty := base
+	empty.ToolsInclude = stringsList()
+	if err := validateConfig(empty); err != nil {
+		t.Fatalf("an empty include list is valid: %v", err)
+	}
 }
