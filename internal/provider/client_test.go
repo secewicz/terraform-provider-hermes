@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/stevenhansel/terraform-provider-hermes/internal/hermes"
+	"github.com/secewicz/terraform-provider-hermes/internal/hermes"
 )
 
 func TestClientLogsInAndSetsModel(t *testing.T) {

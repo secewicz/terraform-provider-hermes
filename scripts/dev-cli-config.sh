@@ -19,7 +19,7 @@ fi
 printf '%s\n' \
 	'provider_installation {' \
 	'  dev_overrides {' \
-	"    \"registry.terraform.io/stevenhansel/hermes\" = \"$provider_dir\"" \
+	"    \"registry.terraform.io/secewicz/hermes\" = \"$provider_dir\"" \
 	'  }' \
 	'  direct {}' \
 	'}'

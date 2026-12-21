@@ -1,4 +1,4 @@
-module github.com/stevenhansel/terraform-provider-hermes
+module github.com/secewicz/terraform-provider-hermes
 
 go 1.25.8
 

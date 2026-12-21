@@ -3,7 +3,7 @@ package mcp
 import (
 	"context"
 
-	"github.com/stevenhansel/terraform-provider-hermes/internal/hermes"
+	"github.com/secewicz/terraform-provider-hermes/internal/hermes"
 )
 
 // mcpClient is intentionally limited to the profile-scoped HTTP MCP

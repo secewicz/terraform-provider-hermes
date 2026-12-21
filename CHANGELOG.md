@@ -11,3 +11,7 @@ All notable changes to this provider are documented here.
   `hermes_skill`, `hermes_skill_installation`, `hermes_toolset`, and
   `hermes_plugin` resources.
 - Add `hermes_status` and `hermes_model_options` data sources.
+- Add `hermes_profile_soul`, `hermes_custom_skill`, `hermes_skill_file`, and
+  `hermes_team_file` resources for SOUL.md, custom skills, vendored skill files,
+  and shared team files.
+- Publish under `registry.terraform.io/secewicz/hermes`.

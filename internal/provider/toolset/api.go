@@ -3,7 +3,7 @@ package toolset
 import (
 	"context"
 
-	"github.com/stevenhansel/terraform-provider-hermes/internal/hermes"
+	"github.com/secewicz/terraform-provider-hermes/internal/hermes"
 )
 
 type toolsetClient interface {

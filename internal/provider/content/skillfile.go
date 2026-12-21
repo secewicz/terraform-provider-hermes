@@ -12,7 +12,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
-	"github.com/stevenhansel/terraform-provider-hermes/internal/hermes"
+	"github.com/secewicz/terraform-provider-hermes/internal/hermes"
 )
 
 type skillFileModel struct {
@@ -99,7 +99,7 @@ func (r *SkillFileResource) Create(ctx context.Context, req resource.CreateReque
 		return
 	}
 	if err := r.write(ctx, &plan); err != nil {
-		resp.Diagnostics.AddError("Unable to write team file", err.Error())
+		resp.Diagnostics.AddError("Unable to write skill file", err.Error())
 		return
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
@@ -125,7 +125,7 @@ func (r *SkillFileResource) Read(ctx context.Context, req resource.ReadRequest, 
 		resp.State.RemoveResource(ctx)
 		return
 	}
-	resp.Diagnostics.AddError("Unable to read team file", err.Error())
+	resp.Diagnostics.AddError("Unable to read skill file", err.Error())
 }
 
 func (r *SkillFileResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -135,7 +135,7 @@ func (r *SkillFileResource) Update(ctx context.Context, req resource.UpdateReque
 		return
 	}
 	if err := r.write(ctx, &plan); err != nil {
-		resp.Diagnostics.AddError("Unable to write team file", err.Error())
+		resp.Diagnostics.AddError("Unable to write skill file", err.Error())
 		return
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
@@ -152,6 +152,6 @@ func (r *SkillFileResource) Delete(ctx context.Context, req resource.DeleteReque
 		err = r.client.DeleteFile(ctx, full)
 	}
 	if err != nil && !hermes.IsNotFound(err) {
-		resp.Diagnostics.AddError("Unable to delete team file", err.Error())
+		resp.Diagnostics.AddError("Unable to delete skill file", err.Error())
 	}
 }
