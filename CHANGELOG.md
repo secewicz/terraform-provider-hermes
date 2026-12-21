@@ -28,5 +28,7 @@ All notable changes to this provider are documented here.
   `hermes_skill`, `model` and `model_provider` to `hermes_profile`,
   `backend_provider` and `model` to `hermes_toolset`, and `inspected_sha` to
   `hermes_plugin`.
+- Add `hermes_memory_provider_config`. Secrets are read from environment
+  variables and are never stored in state.
 - Fix catalog plugin installs, which omitted the `identifier` field Hermes
   requires.

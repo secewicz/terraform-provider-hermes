@@ -30,7 +30,7 @@ func TestProviderMetadataAndResources(t *testing.T) {
 	}
 
 	resources := instance.Resources(context.Background())
-	if len(resources) != 27 {
+	if len(resources) != 28 {
 		t.Fatalf("registered resource count = %d, want model assignment, profile, custom provider, MCP, messaging, cron, plugin, skill, skill installation, toolset, profile soul, custom skill, skill file, team file, webhook, memory provider, terminal backend, and curator", len(resources))
 	}
 	wantResources := map[string]bool{
@@ -61,6 +61,7 @@ func TestProviderMetadataAndResources(t *testing.T) {
 		"hermes_env_var":                false,
 		"hermes_credential":             false,
 		"hermes_hook":                   false,
+		"hermes_memory_provider_config": false,
 	}
 	for _, factory := range resources {
 		var resourceMetadata frameworkresource.MetadataResponse

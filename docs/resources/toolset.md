@@ -36,6 +36,12 @@ Destroy disables the toolset. Enabling some toolsets can cause Hermes to start
 its own post-setup action; this provider does not silently execute or poll that
 action.
 
+Set the API keys of a toolset's providers with `hermes_env_var`: the toolset
+`env` route writes the same `.env` file, only for the keys the toolset lists,
+and skips the credential reconciliation that `hermes_env_var` gets from
+Hermes' `/api/env` route. No separate resource is offered for it. The toolset
+post-setup route installs and runs code and is never called.
+
 `backend_provider` and `model` select the toolset's backend through Hermes' provider and
 model routes, which only write configuration. The provider's credentials (the
 toolset `env` route) and its post-setup action are deliberately not managed by
