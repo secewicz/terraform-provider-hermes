@@ -39,6 +39,10 @@ The provider accepts `HERMES_DASHBOARD_URL`, `HERMES_DASHBOARD_USERNAME`, and `H
 - [`hermes_skill_installation`](resources/skill_installation.md) manages a scanned skill-hub installation.
 - [`hermes_toolset`](resources/toolset.md) manages a built-in toolset toggle.
 - [`hermes_plugin`](resources/plugin.md) manages an explicitly reviewed agent-plugin installation.
+- [`hermes_profile_soul`](resources/profile_soul.md) manages a profile's SOUL.md.
+- [`hermes_custom_skill`](resources/custom_skill.md) manages the SKILL.md of a custom skill.
+- [`hermes_skill_file`](resources/skill_file.md) manages one file of a vendored skill.
+- [`hermes_team_file`](resources/team_file.md) manages one shared team file.
 
 ## Data sources
 

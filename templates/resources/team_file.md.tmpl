@@ -1,0 +1,21 @@
+---
+page_title: "{{.Name}} {{.Type}} - {{.RenderedProviderName}}"
+subcategory: ""
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# `hermes_team_file` Resource
+
+Manages one shared text file under `/opt/data/team` that every profile can
+read as common context, such as a project description or a policy.
+
+## Example Usage
+
+{{tffile "examples/resources/team_file/example_1.tf"}}
+
+The file is written through the dashboard files API. `/opt/data/team` is the
+layout of the Hermes container image. A path that leaves that directory is
+rejected. Destroying the resource deletes the file.
+
+{{ .SchemaMarkdown | trimspace }}
