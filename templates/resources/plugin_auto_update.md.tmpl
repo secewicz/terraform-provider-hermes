@@ -1,0 +1,29 @@
+---
+page_title: "{{.Name}} {{.Type}} - {{.RenderedProviderName}}"
+subcategory: "Settings"
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# `hermes_plugin_auto_update` Resource
+
+Manages the switch that lets Hermes update installed plugins on its own. The
+API route is `/api/dashboard/plugins/auto-update`; the Hermes app shows it
+under Capabilities, Plugins.
+
+## Example Usage
+
+{{tffile "examples/resources/plugin_auto_update/example_1.tf"}}
+
+The switch belongs to the profile the dashboard runs as. Turning it on also
+clears Hermes' last-check marker, so the gateway checks for plugin updates at
+its next housekeeping tick instead of waiting out the interval. Updates that
+widen a plugin's tools or capabilities, or that a safety scan flags, are never
+applied unattended; they wait for a review in the app.
+
+Destroying the resource only removes it from state and leaves the switch as it
+is, so removing it from the configuration never changes how plugins update.
+Import with `terraform import hermes_plugin_auto_update.this plugin_auto_update`.
+To install or pin a plugin, use [`hermes_plugin`](plugin.md).
+
+{{ .SchemaMarkdown | trimspace }}
