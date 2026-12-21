@@ -20,4 +20,13 @@ catalog entries or reviewed HTTPS/SSH Git sources, pin custom sources to a full
 commit SHA, and keep `force = false` unless caution-level scan findings have
 been reviewed. Dashboard-only plugins remain outside this resource.
 
+Capability consent: `capability_consent_sha` and `capability_consent_hash` carry
+the disclosure a reviewer approved in Hermes' install review. Hermes verifies
+both while installing and refuses the install when the commit or the declared
+capabilities changed. Hermes 1.0.8 exposes that review only through its TUI
+gateway (`plugins.inspect`), not through the HTTP API this provider uses, so
+there is no data source for it: copy the two values from the review (or
+`hermes plugins install`) into the configuration. The provider never grants
+capabilities itself.
+
 {{ .SchemaMarkdown | trimspace }}

@@ -50,7 +50,23 @@ func resourceSchema(_ context.Context, _ resource.SchemaRequest) schema.Schema {
 					stringplanmodifier.RequiresReplace(),
 				},
 				Description:         "Full 40-character commit SHA a reviewer approved for a catalog install. Hermes refuses the install when the catalog entry has been re-pinned since.",
-				MarkdownDescription: "Full 40-character commit SHA a reviewer approved for a `catalog_name` install. Hermes refuses the install when the catalog entry has been re-pinned to another commit since, the same check its install dialog makes. Custom sources are already pinned by `ref`, so this cannot be combined with `identifier`. It is only checked while installing: changing it replaces the plugin. Capability consent is not managed by this provider.",
+				MarkdownDescription: "Full 40-character commit SHA a reviewer approved for a `catalog_name` install. Hermes refuses the install when the catalog entry has been re-pinned to another commit since, the same check its install dialog makes. Custom sources are already pinned by `ref`, so this cannot be combined with `identifier`. It is only checked while installing: changing it replaces the plugin. See capability_consent_sha and capability_consent_hash for the capability review.",
+			},
+			"capability_consent_sha": schema.StringAttribute{
+				Optional: true,
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.RequiresReplace(),
+				},
+				Description:         "Full 40-character lowercase commit SHA Hermes reported for the capability review. Set together with capability_consent_hash.",
+				MarkdownDescription: "Full 40-character lowercase commit SHA of the plugin tree that Hermes' install review showed, the commit the install will check out (the catalog pin, or `ref` for a custom source). Must be set together with `capability_consent_hash`. Hermes compares it with the commit it installs and refuses the install when they differ. It is only checked while installing: changing it replaces the plugin.",
+			},
+			"capability_consent_hash": schema.StringAttribute{
+				Optional: true,
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.RequiresReplace(),
+				},
+				Description:         "SHA-256 hash of the capability set Hermes disclosed for review. Set together with capability_consent_sha.",
+				MarkdownDescription: "The 64-character lowercase SHA-256 hash of the capability set the plugin manifest declares, as shown by Hermes' install review. Must be set together with `capability_consent_sha`. Hermes recomputes it from the manifest it installs and refuses the install when the declared capabilities changed since the review. It is only checked while installing: changing it replaces the plugin. The provider does not grant capabilities; it only pins the reviewed disclosure.",
 			},
 			"force": schema.BoolAttribute{
 				Optional: true,
