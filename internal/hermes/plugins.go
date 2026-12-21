@@ -57,16 +57,26 @@ type pluginCatalogResponse struct {
 // Hermes requires the identifier field to be present even for a catalog
 // install, where it may be empty, so it is always sent. InspectedSHA is the
 // commit a reviewer approved: Hermes refuses a catalog entry that was
-// re-pinned since. Capability consent is deliberately not represented.
+// re-pinned since. CapabilityConsent, when set, is verified by Hermes against
+the installed commit and the declared capabilities.
 type AgentPluginInstallRequest struct {
-	Identifier   string `json:"identifier"`
-	Force        bool   `json:"force"`
-	Enable       bool   `json:"enable"`
-	CatalogName  string `json:"catalog_name,omitempty"`
-	Ref          string `json:"ref,omitempty"`
-	InspectedSHA string `json:"inspected_sha,omitempty"`
+	Identifier        string                   `json:"identifier"`
+	Force             bool                     `json:"force"`
+	Enable            bool                     `json:"enable"`
+	CatalogName       string                   `json:"catalog_name,omitempty"`
+	Ref               string                   `json:"ref,omitempty"`
+	InspectedSHA      string                   `json:"inspected_sha,omitempty"`
+	CapabilityConsent *PluginCapabilityConsent `json:"capability_consent,omitempty"`
 }
 
+// PluginCapabilityConsent is the capability disclosure a reviewer approved.
+// Hermes compares SHA with the commit it installs and Hash with the SHA-256
+// of the manifest's declared capability set, and refuses the install when
+// either differs.
+type PluginCapabilityConsent struct {
+	SHA  string `json:"sha"`
+	Hash string `json:"hash"`
+}
 // AgentPluginMutationResult is the sanitized result of an agent-plugin
 // lifecycle operation. Hermes may return warnings and missing environment
 // variable names, but never expose secret values here.

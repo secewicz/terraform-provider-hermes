@@ -18,6 +18,7 @@ All notable changes to this provider are documented here.
 - Add `timezone`, `grace_minutes`, `catch_up`, and `wrap_response` to
   `hermes_cron_job` (Hermes 1.0).
 - Add the `hermes_webhook` resource.
+- Add `capability_consent_sha` and `capability_consent_hash` to `hermes_plugin`.
 - Add `hermes_env_var`, `hermes_credential`, and `hermes_hook`. Secret values
   are read from environment variables and are never stored in state.
 - Add `hermes_memory_provider`, `hermes_terminal_backend`, and `hermes_curator`.

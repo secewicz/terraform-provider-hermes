@@ -2,9 +2,12 @@ package plugin
 
 import (
 	"context"
+	"encoding/json"
+	"strings"
 	"testing"
 
 	frameworkresource "github.com/hashicorp/terraform-plugin-framework/resource"
+	frameworkschema "github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
@@ -20,7 +23,7 @@ func TestSchemaContract(t *testing.T) {
 	if diagnostics := response.Schema.ValidateImplementation(context.Background()); diagnostics.HasError() {
 		t.Fatalf("schema validation diagnostics: %v", diagnostics)
 	}
-	for _, name := range []string{"id", "identifier", "catalog_name", "ref", "inspected_sha", "force", "enabled", "name", "version", "description", "source", "runtime_status", "has_dashboard_manifest", "can_remove", "can_update_git", "auth_required", "auth_command", "user_hidden", "removed_reason"} {
+	for _, name := range []string{"id", "identifier", "catalog_name", "ref", "inspected_sha", "capability_consent_sha", "capability_consent_hash", "force", "enabled", "name", "version", "description", "source", "runtime_status", "has_dashboard_manifest", "can_remove", "can_update_git", "auth_required", "auth_command", "user_hidden", "removed_reason"} {
 		if _, ok := response.Schema.Attributes[name]; !ok {
 			t.Fatalf("plugin schema is missing %q", name)
 		}
@@ -157,25 +160,27 @@ func pluginState(t *testing.T, model resourceModel) tfsdk.State {
 
 func pluginTerraformValue(model resourceModel) map[string]tftypes.Value {
 	return map[string]tftypes.Value{
-		"id":                     terraformString(model.ID),
-		"identifier":             terraformString(model.Identifier),
-		"catalog_name":           terraformString(model.CatalogName),
-		"ref":                    terraformString(model.Ref),
-		"inspected_sha":          terraformString(model.InspectedSHA),
-		"force":                  terraformBool(model.Force),
-		"enabled":                terraformBool(model.Enabled),
-		"name":                   terraformString(model.Name),
-		"version":                terraformString(model.Version),
-		"description":            terraformString(model.Description),
-		"source":                 terraformString(model.Source),
-		"runtime_status":         terraformString(model.RuntimeStatus),
-		"has_dashboard_manifest": terraformBool(model.HasDashboardManifest),
-		"can_remove":             terraformBool(model.CanRemove),
-		"can_update_git":         terraformBool(model.CanUpdateGit),
-		"auth_required":          terraformBool(model.AuthRequired),
-		"auth_command":           terraformString(model.AuthCommand),
-		"user_hidden":            terraformBool(model.UserHidden),
-		"removed_reason":         terraformString(model.RemovedReason),
+		"id":                      terraformString(model.ID),
+		"identifier":              terraformString(model.Identifier),
+		"catalog_name":            terraformString(model.CatalogName),
+		"ref":                     terraformString(model.Ref),
+		"inspected_sha":           terraformString(model.InspectedSHA),
+		"capability_consent_sha":  terraformString(model.CapabilityConsentSHA),
+		"capability_consent_hash": terraformString(model.CapabilityConsentHash),
+		"force":                   terraformBool(model.Force),
+		"enabled":                 terraformBool(model.Enabled),
+		"name":                    terraformString(model.Name),
+		"version":                 terraformString(model.Version),
+		"description":             terraformString(model.Description),
+		"source":                  terraformString(model.Source),
+		"runtime_status":          terraformString(model.RuntimeStatus),
+		"has_dashboard_manifest":  terraformBool(model.HasDashboardManifest),
+		"can_remove":              terraformBool(model.CanRemove),
+		"can_update_git":          terraformBool(model.CanUpdateGit),
+		"auth_required":           terraformBool(model.AuthRequired),
+		"auth_command":            terraformString(model.AuthCommand),
+		"user_hidden":             terraformBool(model.UserHidden),
+		"removed_reason":          terraformString(model.RemovedReason),
 	}
 }
 
@@ -237,5 +242,108 @@ func TestInstallForwardsInspectedSHA(t *testing.T) {
 	create.Diagnostics.Append(create.State.Get(context.Background(), &created)...)
 	if create.Diagnostics.HasError() || created.InspectedSHA.ValueString() != sha {
 		t.Fatalf("created state = %#v (%v), want inspected_sha kept in state", created, create.Diagnostics)
+	}
+}
+
+const (
+	consentSHA  = "0123456789abcdef0123456789abcdef01234567"
+	consentHash = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+)
+
+func TestCapabilityConsentValidation(t *testing.T) {
+	valid := resourceModel{
+		CatalogName:           types.StringValue("calendar"),
+		CapabilityConsentSHA:  types.StringValue(consentSHA),
+		CapabilityConsentHash: types.StringValue(consentHash),
+		Enabled:               types.BoolValue(true),
+		Force:                 types.BoolValue(false),
+	}
+	if err := validateConfig(valid); err != nil {
+		t.Fatalf("catalog install with a reviewed disclosure: %v", err)
+	}
+	custom := valid
+	custom.CatalogName = types.StringNull()
+	custom.Identifier = types.StringValue("example/calendar")
+	custom.Ref = types.StringValue(consentSHA)
+	if err := validateConfig(custom); err != nil {
+		t.Fatalf("custom install with a reviewed disclosure: %v", err)
+	}
+	for _, test := range []struct {
+		name   string
+		mutate func(*resourceModel)
+	}{
+		{"sha without hash", func(m *resourceModel) { m.CapabilityConsentHash = types.StringNull() }},
+		{"hash without sha", func(m *resourceModel) { m.CapabilityConsentSHA = types.StringNull() }},
+		{"short sha", func(m *resourceModel) { m.CapabilityConsentSHA = types.StringValue("main") }},
+		{"uppercase sha", func(m *resourceModel) { m.CapabilityConsentSHA = types.StringValue(strings.ToUpper(consentSHA)) }},
+		{"empty sha", func(m *resourceModel) { m.CapabilityConsentSHA = types.StringValue("") }},
+		{"short hash", func(m *resourceModel) { m.CapabilityConsentHash = types.StringValue(consentSHA) }},
+		{"uppercase hash", func(m *resourceModel) { m.CapabilityConsentHash = types.StringValue(strings.ToUpper(consentHash)) }},
+		{"empty hash", func(m *resourceModel) { m.CapabilityConsentHash = types.StringValue("") }},
+	} {
+		candidate := valid
+		test.mutate(&candidate)
+		if err := validateConfig(candidate); err == nil {
+			t.Errorf("%s: validateConfig succeeded, want an error", test.name)
+		}
+	}
+}
+
+func TestInstallForwardsCapabilityConsent(t *testing.T) {
+	client := &fakePluginClient{plugins: []hermes.AgentPlugin{{Name: "calendar", RuntimeStatus: "enabled", CanRemove: true}}}
+	instance := &Resource{client: client}
+	plan := resourceModel{
+		CatalogName:           types.StringValue("calendar"),
+		CapabilityConsentSHA:  types.StringValue(consentSHA),
+		CapabilityConsentHash: types.StringValue(consentHash),
+		Force:                 types.BoolValue(false),
+		Enabled:               types.BoolValue(true),
+	}
+	state := pluginState(t, plan)
+	create := frameworkresource.CreateResponse{State: state}
+	instance.Create(context.Background(), frameworkresource.CreateRequest{Plan: tfsdk.Plan(state)}, &create)
+	if create.Diagnostics.HasError() {
+		t.Fatalf("Create diagnostics: %v", create.Diagnostics)
+	}
+	consent := client.lastInstall.CapabilityConsent
+	if consent == nil || consent.SHA != consentSHA || consent.Hash != consentHash {
+		t.Fatalf("install request = %#v, want the reviewed disclosure", client.lastInstall)
+	}
+	var created resourceModel
+	create.Diagnostics.Append(create.State.Get(context.Background(), &created)...)
+	if create.Diagnostics.HasError() || created.CapabilityConsentSHA.ValueString() != consentSHA || created.CapabilityConsentHash.ValueString() != consentHash {
+		t.Fatalf("created state = %#v (%v), want the consent kept in state", created, create.Diagnostics)
+	}
+}
+
+func TestInstallWithoutConsentSendsNone(t *testing.T) {
+	client := &fakePluginClient{plugins: []hermes.AgentPlugin{{Name: "calendar", RuntimeStatus: "enabled", CanRemove: true}}}
+	instance := &Resource{client: client}
+	plan := resourceModel{CatalogName: types.StringValue("calendar"), Force: types.BoolValue(false), Enabled: types.BoolValue(true)}
+	state := pluginState(t, plan)
+	create := frameworkresource.CreateResponse{State: state}
+	instance.Create(context.Background(), frameworkresource.CreateRequest{Plan: tfsdk.Plan(state)}, &create)
+	if create.Diagnostics.HasError() {
+		t.Fatalf("Create diagnostics: %v", create.Diagnostics)
+	}
+	if client.lastInstall.CapabilityConsent != nil {
+		t.Fatalf("install request = %#v, want no capability consent", client.lastInstall)
+	}
+	data, err := json.Marshal(client.lastInstall)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(data), "capability_consent") {
+		t.Fatalf("body = %s, want no capability_consent key so existing installs are unchanged", data)
+	}
+}
+
+func TestConsentAttributesAreReplaceTriggers(t *testing.T) {
+	schema := resourceSchema(context.Background(), frameworkresource.SchemaRequest{})
+	for _, name := range []string{"capability_consent_sha", "capability_consent_hash"} {
+		attribute, ok := schema.Attributes[name].(frameworkschema.StringAttribute)
+		if !ok || !attribute.Optional || attribute.Description == "" || len(attribute.PlanModifiers) != 1 {
+			t.Errorf("%s = %#v, want an optional described string that forces replacement", name, schema.Attributes[name])
+		}
 	}
 }
