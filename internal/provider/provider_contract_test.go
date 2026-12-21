@@ -73,8 +73,8 @@ func TestProviderMetadataAndResources(t *testing.T) {
 		t.Fatalf("registered data source count = %d, want hermes_status and hermes_model_options", len(dataSources))
 	}
 	wantDataSources := map[string]bool{
-		"hermes_status":                 false,
-		"hermes_model_options":          false,
+		"hermes_status":        false,
+		"hermes_model_options": false,
 	}
 	for _, factory := range dataSources {
 		var dataSourceMetadata frameworkdatasource.MetadataResponse

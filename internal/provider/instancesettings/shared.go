@@ -24,7 +24,6 @@ func configure(req resource.ConfigureRequest, resp *resource.ConfigureResponse) 
 	return c
 }
 
-
 // importSingleton accepts only the fixed id of a singleton resource.
 func importSingleton(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse, id string) {
 	if req.ID != id {
