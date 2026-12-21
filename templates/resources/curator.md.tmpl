@@ -1,0 +1,26 @@
+---
+page_title: "{{.Name}} {{.Type}} - {{.RenderedProviderName}}"
+subcategory: "Settings"
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# `hermes_curator` Resource
+
+Pauses or resumes the background skill curator of one Hermes profile, and
+exposes the schedule Hermes reports for it.
+
+## Example Usage
+
+{{tffile "examples/resources/curator/example_1.tf"}}
+
+Only the pause switch is managed. The other attributes are read-only values
+from the profile's configuration; some are null when Hermes cannot read them
+(`last_run_at` is null until the curator has run). The provider never starts a
+curator run, because a run archives and rewrites skills. Destroying the
+resource resumes the curator (`paused = false`).
+
+There is one resource per profile. Import with the profile name:
+`terraform import hermes_curator.assistant assistant`.
+
+{{ .SchemaMarkdown | trimspace }}

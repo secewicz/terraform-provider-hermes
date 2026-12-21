@@ -1,0 +1,28 @@
+---
+page_title: "{{.Name}} {{.Type}} - {{.RenderedProviderName}}"
+subcategory: "Settings"
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# `hermes_terminal_backend` Resource
+
+Selects the terminal backend one Hermes profile runs commands on, such as
+`local`, `docker` or `ssh`.
+
+## Example Usage
+
+{{tffile "examples/resources/terminal_backend/example_1.tf"}}
+
+Hermes accepts a backend that still needs setup, so the apply succeeds and
+`status` reports `needs_setup`. `status` and `detail` are the health probe
+Hermes ran for the active backend when the resource was last read. Hermes
+refuses a backend name it does not know.
+
+Only the choice of backend is managed. Backend settings such as an SSH host,
+user or key are not. Destroying the resource selects `local` again.
+
+There is one resource per profile. Import with the profile name:
+`terraform import hermes_terminal_backend.assistant assistant`.
+
+{{ .SchemaMarkdown | trimspace }}

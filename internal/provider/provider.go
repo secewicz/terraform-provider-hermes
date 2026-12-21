@@ -21,6 +21,7 @@ import (
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/modeloptions"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/plugin"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/profile"
+	"github.com/secewicz/terraform-provider-hermes/internal/provider/settings"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/skill"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/skillinstallation"
 	"github.com/secewicz/terraform-provider-hermes/internal/provider/status"
@@ -107,6 +108,9 @@ func (p *Provider) Resources(_ context.Context) []func() resource.Resource {
 		content.NewTeamFileResource,
 		content.NewSkillFileResource,
 		webhook.NewResource,
+		settings.NewMemoryProviderResource,
+		settings.NewTerminalBackendResource,
+		settings.NewCuratorResource,
 	}
 }
 
