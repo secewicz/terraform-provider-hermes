@@ -54,12 +54,17 @@ type pluginCatalogResponse struct {
 // AgentPluginInstallRequest is the explicit plugin install contract. Hermes
 // performs its own catalog/blocklist/security scan; Force is kept visible so
 // a caller cannot accidentally bypass that decision through an opaque flag.
+// Hermes requires the identifier field to be present even for a catalog
+// install, where it may be empty, so it is always sent. InspectedSHA is the
+// commit a reviewer approved: Hermes refuses a catalog entry that was
+// re-pinned since. Capability consent is deliberately not represented.
 type AgentPluginInstallRequest struct {
-	Identifier  string `json:"identifier,omitempty"`
-	Force       bool   `json:"force"`
-	Enable      bool   `json:"enable"`
-	CatalogName string `json:"catalog_name,omitempty"`
-	Ref         string `json:"ref,omitempty"`
+	Identifier   string `json:"identifier"`
+	Force        bool   `json:"force"`
+	Enable       bool   `json:"enable"`
+	CatalogName  string `json:"catalog_name,omitempty"`
+	Ref          string `json:"ref,omitempty"`
+	InspectedSHA string `json:"inspected_sha,omitempty"`
 }
 
 // AgentPluginMutationResult is the sanitized result of an agent-plugin

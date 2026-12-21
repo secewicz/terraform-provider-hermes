@@ -21,6 +21,13 @@ resource "hermes_plugin" "reviewed" {
   ref        = "0123456789012345678901234567890123456789"
   enabled    = false
 }
+
+# A curated catalog entry, held to the commit that was reviewed: Hermes refuses
+# the install if the catalog has been re-pinned since.
+resource "hermes_plugin" "catalog" {
+  catalog_name  = "calendar"
+  inspected_sha = "0123456789abcdef0123456789abcdef01234567"
+}
 ```
 
 Plugin installation may clone and execute third-party code. Prefer Hermes
@@ -37,6 +44,7 @@ been reviewed. Dashboard-only plugins remain outside this resource.
 - `enabled` (Boolean) Whether Hermes should enable the plugin at runtime. Disabling preserves the installation.
 - `force` (Boolean) Whether to accept caution-level Hermes plugin scan findings. Dangerous findings remain blocked upstream; review this security-sensitive option carefully.
 - `identifier` (String) Custom Hermes plugin source, such as `owner/repository` or an HTTPS/SSH Git URL. Do not use local `file://` sources.
+- `inspected_sha` (String) Full 40-character commit SHA a reviewer approved for a `catalog_name` install. Hermes refuses the install when the catalog entry has been re-pinned to another commit since, the same check its install dialog makes. Custom sources are already pinned by `ref`, so this cannot be combined with `identifier`. It is only checked while installing: changing it replaces the plugin. Capability consent is not managed by this provider.
 - `ref` (String) Optional full 40-character commit SHA for a custom source. Tags and branch names are intentionally not accepted.
 
 ### Read-Only

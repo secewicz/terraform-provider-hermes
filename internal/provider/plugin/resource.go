@@ -26,6 +26,7 @@ type resourceModel struct {
 	Identifier           types.String `tfsdk:"identifier"`
 	CatalogName          types.String `tfsdk:"catalog_name"`
 	Ref                  types.String `tfsdk:"ref"`
+	InspectedSHA         types.String `tfsdk:"inspected_sha"`
 	Force                types.Bool   `tfsdk:"force"`
 	Enabled              types.Bool   `tfsdk:"enabled"`
 	Name                 types.String `tfsdk:"name"`
@@ -109,11 +110,12 @@ func (r *Resource) Create(ctx context.Context, request resource.CreateRequest, r
 		return
 	}
 	result, err := r.client.InstallAgentPlugin(ctx, hermes.AgentPluginInstallRequest{
-		Identifier:  stringValue(plan.Identifier),
-		Force:       boolValue(plan.Force),
-		Enable:      boolValue(plan.Enabled),
-		CatalogName: stringValue(plan.CatalogName),
-		Ref:         stringValue(plan.Ref),
+		Identifier:   stringValue(plan.Identifier),
+		Force:        boolValue(plan.Force),
+		Enable:       boolValue(plan.Enabled),
+		CatalogName:  stringValue(plan.CatalogName),
+		Ref:          stringValue(plan.Ref),
+		InspectedSHA: stringValue(plan.InspectedSHA),
 	})
 	if err != nil {
 		response.Diagnostics.AddError("Unable to install Hermes plugin", err.Error())
@@ -244,7 +246,7 @@ func (r *Resource) readIntoState(ctx context.Context, name string, state *tfsdk.
 }
 
 func validateConfig(config resourceModel) error {
-	if config.Identifier.IsUnknown() || config.CatalogName.IsUnknown() || config.Ref.IsUnknown() || config.Force.IsUnknown() || config.Enabled.IsUnknown() {
+	if config.Identifier.IsUnknown() || config.CatalogName.IsUnknown() || config.Ref.IsUnknown() || config.InspectedSHA.IsUnknown() || config.Force.IsUnknown() || config.Enabled.IsUnknown() {
 		return nil
 	}
 	identifier := stringValue(config.Identifier)
@@ -263,6 +265,13 @@ func validateConfig(config resourceModel) error {
 	ref := stringValue(config.Ref)
 	if ref != "" && !pluginSHA125Pattern.MatchString(ref) {
 		return fmt.Errorf("ref must be a full 40-character hexadecimal commit SHA")
+	}
+	inspected := stringValue(config.InspectedSHA)
+	if !config.InspectedSHA.IsNull() && !pluginSHA125Pattern.MatchString(inspected) {
+		return fmt.Errorf("inspected_sha must be a full 40-character hexadecimal commit SHA")
+	}
+	if inspected != "" && catalogName == "" {
+		return fmt.Errorf("inspected_sha is only supported with catalog_name; custom sources are pinned by ref")
 	}
 	if identifier != "" && ref == "" {
 		return fmt.Errorf("ref is required for custom plugin sources so the installation is deterministic")
