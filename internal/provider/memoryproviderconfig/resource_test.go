@@ -87,7 +87,7 @@ func TestMemoryProviderConfigLifecycle(t *testing.T) {
 	fake.resetPuts()
 	changed := plan(map[string]tftypes.Value{
 		"id":     text("assistant:honcho"),
-		"values": stringMap(map[string]string{"base_url": "https://other.example.test", "enabled": "false", "peers": "3"}),
+		"values": tfMap(map[string]string{"base_url": "https://other.example.test", "enabled": "false", "peers": "3"}),
 	})
 	state, diagnostics = updateResource(t, instance, state, changed)
 	if diagnostics.HasError() || fake.stored("base_url") != "https://other.example.test" {
@@ -102,7 +102,7 @@ func TestMemoryProviderConfigLifecycle(t *testing.T) {
 	fake.resetPuts()
 	rotated := plan(map[string]tftypes.Value{
 		"id":            text("assistant:honcho"),
-		"values":        stringMap(map[string]string{"base_url": "https://other.example.test", "enabled": "false", "peers": "3"}),
+		"values":        tfMap(map[string]string{"base_url": "https://other.example.test", "enabled": "false", "peers": "3"}),
 		"value_version": text("2"),
 	})
 	state, diagnostics = updateResource(t, instance, state, rotated)
@@ -158,14 +158,14 @@ func TestMemoryProviderConfigRefusesUnsafeOrIncompletePlans(t *testing.T) {
 		{"invalid profile", map[string]tftypes.Value{"profile": text("../assistant")}},
 		{"invalid provider name", map[string]tftypes.Value{"provider_name": text("../honcho")}},
 		{"unknown provider", map[string]tftypes.Value{"provider_name": text("unknown")}},
-		{"unknown value key", map[string]tftypes.Value{"values": stringMap(map[string]string{"nope": "x"})}},
-		{"secret field in values", map[string]tftypes.Value{"values": stringMap(map[string]string{"api_key": "x"})}},
-		{"plain field in secret_env", map[string]tftypes.Value{"secret_env": stringMap(map[string]string{"base_url": secretVariable})}},
-		{"unknown secret key", map[string]tftypes.Value{"secret_env": stringMap(map[string]string{"nope": secretVariable})}},
-		{"key in both maps", map[string]tftypes.Value{"values": stringMap(map[string]string{"api_key": "x"})}},
-		{"unset secret variable", map[string]tftypes.Value{"secret_env": stringMap(map[string]string{"api_key": "HERMES_TEST_MEMORY_UNSET"})}},
-		{"invalid secret variable name", map[string]tftypes.Value{"secret_env": stringMap(map[string]string{"api_key": "A-B"})}},
-		{"masked placeholder as secret", map[string]tftypes.Value{"secret_env": stringMap(map[string]string{"api_key": "HERMES_TEST_MEMORY_MASKED"})}},
+		{"unknown value key", map[string]tftypes.Value{"values": tfMap(map[string]string{"nope": "x"})}},
+		{"secret field in values", map[string]tftypes.Value{"values": tfMap(map[string]string{"api_key": "x"})}},
+		{"plain field in secret_env", map[string]tftypes.Value{"secret_env": tfMap(map[string]string{"base_url": secretVariable})}},
+		{"unknown secret key", map[string]tftypes.Value{"secret_env": tfMap(map[string]string{"nope": secretVariable})}},
+		{"key in both maps", map[string]tftypes.Value{"values": tfMap(map[string]string{"api_key": "x"})}},
+		{"unset secret variable", map[string]tftypes.Value{"secret_env": tfMap(map[string]string{"api_key": "HERMES_TEST_MEMORY_UNSET"})}},
+		{"invalid secret variable name", map[string]tftypes.Value{"secret_env": tfMap(map[string]string{"api_key": "A-B"})}},
+		{"masked placeholder as secret", map[string]tftypes.Value{"secret_env": tfMap(map[string]string{"api_key": "HERMES_TEST_MEMORY_MASKED"})}},
 		{"nothing to set", map[string]tftypes.Value{"values": tftypes.NewValue(mapType, nil), "secret_env": tftypes.NewValue(mapType, nil)}},
 	}
 	for _, test := range cases {
@@ -196,7 +196,7 @@ func TestMemoryProviderConfigImport(t *testing.T) {
 
 func text(value string) tftypes.Value { return tftypes.NewValue(tftypes.String, value) }
 
-func stringMap(values map[string]string) tftypes.Value {
+func tfMap(values map[string]string) tftypes.Value {
 	elements := map[string]tftypes.Value{}
 	for key, value := range values {
 		elements[key] = text(value)
@@ -211,8 +211,8 @@ func plan(overrides map[string]tftypes.Value) map[string]tftypes.Value {
 		"id":            tftypes.NewValue(tftypes.String, tftypes.UnknownValue),
 		"profile":       text("assistant"),
 		"provider_name": text("honcho"),
-		"values":        stringMap(map[string]string{"base_url": "https://memory.example.test", "enabled": "true", "peers": "3"}),
-		"secret_env":    stringMap(map[string]string{"api_key": secretVariable}),
+		"values":        tfMap(map[string]string{"base_url": "https://memory.example.test", "enabled": "true", "peers": "3"}),
+		"secret_env":    tfMap(map[string]string{"api_key": secretVariable}),
 		"value_version": tftypes.NewValue(tftypes.String, nil),
 	}
 	for name, value := range overrides {
