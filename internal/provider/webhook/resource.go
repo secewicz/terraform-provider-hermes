@@ -26,19 +26,21 @@ var (
 )
 
 type model struct {
-	ID          types.String `tfsdk:"id"`
-	Profile     types.String `tfsdk:"profile"`
-	Name        types.String `tfsdk:"name"`
-	Description types.String `tfsdk:"description"`
-	Events      types.List   `tfsdk:"events"`
-	Prompt      types.String `tfsdk:"prompt"`
-	Skills      types.List   `tfsdk:"skills"`
-	Deliver     types.String `tfsdk:"deliver"`
-	DeliverOnly types.Bool   `tfsdk:"deliver_only"`
-	Signature   types.String `tfsdk:"signature"`
-	SecretEnv   types.String `tfsdk:"secret_env"`
-	Enabled     types.Bool   `tfsdk:"enabled"`
-	URL         types.String `tfsdk:"url"`
+	ID            types.String `tfsdk:"id"`
+	Profile       types.String `tfsdk:"profile"`
+	Name          types.String `tfsdk:"name"`
+	Description   types.String `tfsdk:"description"`
+	Events        types.List   `tfsdk:"events"`
+	Prompt        types.String `tfsdk:"prompt"`
+	Script        types.String `tfsdk:"script"`
+	Skills        types.List   `tfsdk:"skills"`
+	Deliver       types.String `tfsdk:"deliver"`
+	DeliverChatID types.String `tfsdk:"deliver_chat_id"`
+	DeliverOnly   types.Bool   `tfsdk:"deliver_only"`
+	Signature     types.String `tfsdk:"signature"`
+	SecretEnv     types.String `tfsdk:"secret_env"`
+	Enabled       types.Bool   `tfsdk:"enabled"`
+	URL           types.String `tfsdk:"url"`
 }
 
 // Resource manages one webhook subscription of one Hermes profile.
@@ -83,6 +85,10 @@ func (r *Resource) Schema(_ context.Context, _ resource.SchemaRequest, resp *res
 				Optional:    true,
 				Description: "Prompt the agent runs for each accepted event.",
 			},
+			"script": schema.StringAttribute{
+				Optional:    true,
+				Description: "Script Hermes runs on each delivery before the agent. Setting it makes Hermes execute that script on every event this webhook accepts, so it is a code-execution boundary: only set it to a script you trust and control. Omit to run no script.",
+			},
 			"skills": schema.ListAttribute{
 				Optional:    true,
 				ElementType: types.StringType,
@@ -93,6 +99,10 @@ func (r *Resource) Schema(_ context.Context, _ resource.SchemaRequest, resp *res
 				Computed:    true,
 				Default:     stringdefault.StaticString("log"),
 				Description: "Where the result goes: `log` or a configured messaging platform such as `telegram`.",
+			},
+			"deliver_chat_id": schema.StringAttribute{
+				Optional:    true,
+				Description: "Chat or channel identifier on the `deliver` platform that receives the result, for example a Telegram chat ID. Hermes accepts it on write but never returns it, so the provider cannot detect a change made outside Terraform.",
 			},
 			"deliver_only": schema.BoolAttribute{
 				Optional:    true,
@@ -187,15 +197,17 @@ func (r *Resource) write(ctx context.Context, plan *model) error {
 	}
 
 	webhook, err := r.client.PutWebhook(ctx, profile, hermes.WebhookRequest{
-		Name:        name,
-		Description: plan.Description.ValueString(),
-		Events:      events,
-		Prompt:      plan.Prompt.ValueString(),
-		Skills:      skills,
-		Deliver:     deliver,
-		DeliverOnly: plan.DeliverOnly.ValueBool(),
-		Secret:      secret,
-		Signature:   signature,
+		Name:          name,
+		Description:   plan.Description.ValueString(),
+		Events:        events,
+		Prompt:        plan.Prompt.ValueString(),
+		Script:        plan.Script.ValueString(),
+		Skills:        skills,
+		Deliver:       deliver,
+		DeliverChatID: plan.DeliverChatID.ValueString(),
+		DeliverOnly:   plan.DeliverOnly.ValueBool(),
+		Secret:        secret,
+		Signature:     signature,
 	})
 	if err != nil {
 		return err
@@ -220,6 +232,13 @@ func setState(state *model, profile string, webhook hermes.Webhook) {
 	state.Events = listOrNull(state.Events, webhook.Events)
 	if webhook.Prompt != "" || !state.Prompt.IsNull() {
 		state.Prompt = types.StringValue(webhook.Prompt)
+	}
+	// Hermes strips the script, so a value that differs only by surrounding
+	// whitespace is the same script.
+	if webhook.Script != "" || !state.Script.IsNull() {
+		if strings.TrimSpace(state.Script.ValueString()) != webhook.Script {
+			state.Script = types.StringValue(webhook.Script)
+		}
 	}
 	state.Skills = listOrNull(state.Skills, webhook.Skills)
 	state.Deliver = types.StringValue(webhook.Deliver)

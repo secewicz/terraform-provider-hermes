@@ -33,3 +33,6 @@ All notable changes to this provider are documented here.
 - Add `mirror_credentials` and `share_auth` to `hermes_profile`, and
   `request_overrides_json` and `fallback_providers_json` to the model routes of
   `hermes_delegation_routing`.
+- Add `data_dir` to the provider (`HERMES_DATA_DIR`) so `hermes_team_file` and
+  `hermes_skill_file` work on installs not under `/opt/data`; add import to both;
+  add `script` and `deliver_chat_id` to `hermes_webhook`.

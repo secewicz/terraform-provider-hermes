@@ -28,6 +28,7 @@ type Client struct {
 	password  string
 	http      *http.Client
 	userAgent string
+	dataDir   string
 
 	authMu        sync.Mutex
 	authenticated bool
@@ -67,6 +68,23 @@ func NewClientWithVersion(endpoint, username, password, version string) (*Client
 		http:      &http.Client{Jar: jar, Timeout: defaultHTTPTimeout},
 		userAgent: providerUserAgent(version),
 	}, nil
+}
+
+// DefaultDataDir is the Hermes data directory of the official container image.
+const DefaultDataDir = "/opt/data"
+
+// SetDataDir sets the Hermes data directory that content resources write
+// below. A blank value restores the default.
+func (c *Client) SetDataDir(dir string) {
+	c.dataDir = strings.TrimSpace(dir)
+}
+
+// DataDir returns the Hermes data directory: /opt/data unless set.
+func (c *Client) DataDir() string {
+	if c.dataDir == "" {
+		return DefaultDataDir
+	}
+	return c.dataDir
 }
 
 func profileQuery(profile string) string {
