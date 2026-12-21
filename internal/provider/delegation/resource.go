@@ -194,9 +194,9 @@ func (r *Resource) Configure(_ context.Context, req resource.ConfigureRequest, r
 	r.client = c
 }
 
-// text returns an optional text value, refusing a blank or padded string:
+// trimmedText returns an optional text value, refusing a blank or padded string:
 // Hermes trims text fields, so it would otherwise read back differently.
-func text(label string, value types.String) (string, error) {
+func trimmedText(label string, value types.String) (string, error) {
 	if value.IsNull() || value.IsUnknown() {
 		return "", nil
 	}
@@ -234,7 +234,7 @@ func buildRoutes(ctx context.Context, options []route) ([]hermes.DelegationRoute
 			{"instructions", option.Instructions, &built.Instructions},
 		}
 		for _, field := range fields {
-			if *field.target, err = text(label+"."+field.name, field.value); err != nil {
+			if *field.target, err = trimmedText(label+"."+field.name, field.value); err != nil {
 				return nil, nil, err
 			}
 		}
@@ -283,7 +283,7 @@ func oneOf(value string, allowed []string) bool {
 }
 
 func checkDefault(kind string, value types.String, names []string) (string, error) {
-	chosen, err := text(kind+" default", value)
+	chosen, err := trimmedText(kind+" default", value)
 	if err != nil || chosen == "" {
 		return "", err
 	}
@@ -327,7 +327,7 @@ func (r *Resource) write(ctx context.Context, plan *model) error {
 	if plan.ProfileRoutes != nil {
 		names := []string{}
 		for index, entry := range plan.ProfileRoutes.Profiles {
-			name, err := text(fmt.Sprintf("profile_routes.profiles[%d].name", index), entry.Name)
+			name, err := trimmedText(fmt.Sprintf("profile_routes.profiles[%d].name", index), entry.Name)
 			if err != nil {
 				return err
 			}
@@ -339,7 +339,7 @@ func (r *Resource) write(ctx context.Context, plan *model) error {
 					return fmt.Errorf("profile %q is listed twice in profile_routes", name)
 				}
 			}
-			description, err := text(fmt.Sprintf("profile_routes.profiles[%d].description", index), entry.Description)
+			description, err := trimmedText(fmt.Sprintf("profile_routes.profiles[%d].description", index), entry.Description)
 			if err != nil {
 				return err
 			}

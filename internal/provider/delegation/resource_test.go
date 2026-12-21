@@ -73,8 +73,8 @@ func TestDelegationRoutingLifecycle(t *testing.T) {
 	firstOverrides["api_key_env"] = text(keyVariable)
 	firstOverrides["reasoning_effort"] = text("low")
 	firstOverrides["toolsets"] = list("web", "files")
-	first := route("fast", "Quick answers", "openrouter", "small-model", firstOverrides)
-	second := route("deep", "Hard problems", "openrouter", "large-model", nil)
+	first := routeValue("fast", "Quick answers", "openrouter", "small-model", firstOverrides)
+	second := routeValue("deep", "Hard problems", "openrouter", "large-model", nil)
 	created := map[string]tftypes.Value{}
 	created["backend"] = text("model_map")
 	created["model_map"] = modelMapValue("fast", first, second)
@@ -139,7 +139,7 @@ func TestDelegationRoutingLifecycle(t *testing.T) {
 func TestDelegationRoutingRefusesInvalidPlans(t *testing.T) {
 	t.Setenv(keyVariable, "sk-route-secret")
 	good := func(overrides map[string]tftypes.Value) tftypes.Value {
-		return route("fast", "Quick", "openrouter", "m", overrides)
+		return routeValue("fast", "Quick", "openrouter", "m", overrides)
 	}
 	withModelMap := func(defaultRoute string, values ...tftypes.Value) map[string]tftypes.Value {
 		return map[string]tftypes.Value{"model_map": modelMapValue(defaultRoute, values...)}
@@ -201,7 +201,7 @@ func list(values ...string) tftypes.Value {
 	return tftypes.NewValue(toolsetsType, elements)
 }
 
-func route(name, description, provider, model string, overrides map[string]tftypes.Value) tftypes.Value {
+func routeValue(name, description, provider, model string, overrides map[string]tftypes.Value) tftypes.Value {
 	null := tftypes.NewValue(tftypes.String, nil)
 	values := map[string]tftypes.Value{}
 	for _, key := range []string{"base_url", "api_mode", "api_key_env", "reasoning_effort", "service_tier", "label", "instructions"} {
