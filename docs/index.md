@@ -90,4 +90,5 @@ it is filesystem-backed and not generic CRUD. See
 - `data_dir` (String) Absolute path of the Hermes data directory on the Hermes host. `hermes_team_file` writes below its `team` directory and `hermes_skill_file` below its `skills` directory. Defaults to `HERMES_DATA_DIR`, then `/opt/data`.
 - `endpoint` (String) Hermes dashboard URL. The dashboard API, not the API-server listener, is used for management.
 - `password` (String, Sensitive) Password for Hermes' basic dashboard provider. Prefer `HERMES_DASHBOARD_PASSWORD`.
+- `skip_credentials_validation` (Boolean) Skip the dashboard login performed while the provider is configured, so wrong credentials or an unreachable endpoint only fail when a resource is first used. Defaults to `false`.
 - `username` (String) Username for Hermes' optional machine-friendly basic dashboard provider.
