@@ -33,6 +33,13 @@ func (c *Client) requestJSON(ctx context.Context, method, path, query string, bo
 	return c.doJSON(ctx, method, path, query, body, result)
 }
 
+// Authenticate performs the dashboard login now, so that wrong credentials or
+// an unreachable endpoint surface when the provider is configured rather than
+// in the middle of an apply. The session is reused by later requests.
+func (c *Client) Authenticate(ctx context.Context) error {
+	return c.ensureAuthenticated(ctx)
+}
+
 func (c *Client) ensureAuthenticated(ctx context.Context) error {
 	c.authMu.Lock()
 	if c.authenticated {

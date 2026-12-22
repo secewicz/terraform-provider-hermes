@@ -57,6 +57,8 @@ type providerConfig struct {
 	Username types.String `tfsdk:"username"`
 	Password types.String `tfsdk:"password"`
 	DataDir  types.String `tfsdk:"data_dir"`
+
+	SkipCredentialsValidation types.Bool `tfsdk:"skip_credentials_validation"`
 }
 
 func New(version string) func() provider.Provider {
@@ -110,6 +112,24 @@ func (p *Provider) Configure(ctx context.Context, request provider.ConfigureRequ
 	}
 
 	client.SetDataDir(dataDir)
+
+	if config.SkipCredentialsValidation.IsUnknown() {
+		response.Diagnostics.AddAttributeError(
+			path.Root("skip_credentials_validation"),
+			"Unknown provider configuration",
+			"The provider cannot be configured because skip_credentials_validation is only known after apply. Set a static value.",
+		)
+		return
+	}
+	if !config.SkipCredentialsValidation.ValueBool() {
+		if err := client.Authenticate(ctx); err != nil {
+			response.Diagnostics.AddError(
+				"Unable to authenticate to the Hermes dashboard",
+				fmt.Sprintf("%s\n\nCheck endpoint (%s), username and password (or %s, %s and %s). Set skip_credentials_validation = true to defer this check.", err, endpoint, envEndpoint, envUsername, envPassword),
+			)
+			return
+		}
+	}
 
 	response.ResourceData = client
 	response.DataSourceData = client
@@ -172,6 +192,11 @@ func providerSchema() schema.Schema {
 				Optional:            true,
 				Description:         "Absolute path of the Hermes data directory on the Hermes host. hermes_team_file writes below its team directory and hermes_skill_file below its skills directory. Defaults to HERMES_DATA_DIR, then /opt/data.",
 				MarkdownDescription: "Absolute path of the Hermes data directory on the Hermes host. `hermes_team_file` writes below its `team` directory and `hermes_skill_file` below its `skills` directory. Defaults to `HERMES_DATA_DIR`, then `/opt/data`.",
+			},
+			"skip_credentials_validation": schema.BoolAttribute{
+				Optional:            true,
+				Description:         "Skip the dashboard login performed while the provider is configured. Defaults to false.",
+				MarkdownDescription: "Skip the dashboard login performed while the provider is configured, so wrong credentials or an unreachable endpoint only fail when a resource is first used. Defaults to `false`.",
 			},
 			"password": schema.StringAttribute{
 				Optional:            true,
