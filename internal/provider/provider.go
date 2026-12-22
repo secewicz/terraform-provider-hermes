@@ -81,20 +81,20 @@ func (p *Provider) Configure(ctx context.Context, request provider.ConfigureRequ
 		return
 	}
 
-	endpoint, ok := configuredString(config.Endpoint, envEndpoint, defaultEndpoint, &response.Diagnostics)
+	endpoint, ok := configuredString(config.Endpoint, "endpoint", envEndpoint, defaultEndpoint, &response.Diagnostics)
 	if !ok {
 		return
 	}
-	username, ok := configuredString(config.Username, envUsername, "", &response.Diagnostics)
+	username, ok := configuredString(config.Username, "username", envUsername, "", &response.Diagnostics)
 	if !ok {
 		return
 	}
-	password, ok := configuredString(config.Password, envPassword, "", &response.Diagnostics)
+	password, ok := configuredString(config.Password, "password", envPassword, "", &response.Diagnostics)
 	if !ok {
 		return
 	}
 
-	dataDir, ok := configuredString(config.DataDir, envDataDir, hermes.DefaultDataDir, &response.Diagnostics)
+	dataDir, ok := configuredString(config.DataDir, "data_dir", envDataDir, hermes.DefaultDataDir, &response.Diagnostics)
 	if !ok {
 		return
 	}
@@ -194,9 +194,13 @@ func validateDataDir(dir string) error {
 	return nil
 }
 
-func configuredString(value types.String, envName, fallback string, diagnostics *diag.Diagnostics) (string, bool) {
+func configuredString(value types.String, attribute, envName, fallback string, diagnostics *diag.Diagnostics) (string, bool) {
 	if value.IsUnknown() {
-		diagnostics.AddError("Unknown provider configuration", fmt.Sprintf("%s must be known during provider configuration.", envName))
+		diagnostics.AddAttributeError(
+			path.Root(attribute),
+			"Unknown provider configuration",
+			fmt.Sprintf("The provider cannot be configured because %s is only known after apply. Set a static value or the %s environment variable.", attribute, envName),
+		)
 		return "", false
 	}
 	if !value.IsNull() && strings.TrimSpace(value.ValueString()) != "" {
