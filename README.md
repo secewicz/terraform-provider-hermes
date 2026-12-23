@@ -48,7 +48,7 @@ terraform {
   required_providers {
     hermes = {
       source  = "secewicz/hermes"
-      version = "0.1.0"
+      version = "1.0.0"
     }
   }
 }
