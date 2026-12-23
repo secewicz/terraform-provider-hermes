@@ -6,6 +6,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 )
 
 func modelAssignmentSchema(_ context.Context, _ resource.SchemaRequest) schema.Schema {
@@ -14,7 +16,8 @@ func modelAssignmentSchema(_ context.Context, _ resource.SchemaRequest) schema.S
 		MarkdownDescription: "Assigns Hermes' main or auxiliary model through the dashboard REST API.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
-				Computed: true,
+				Computed:      true,
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"scope": schema.StringAttribute{
 				Optional:            true,

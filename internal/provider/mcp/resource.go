@@ -270,6 +270,11 @@ func validateConfig(config resourceModel) error {
 	}
 	auth := strings.ToLower(stringValue(config.Auth))
 	bearerTokenEnv := stringValue(config.BearerTokenEnv)
+	// An omitted auth is still null when the configuration is validated; the
+	// schema default ("none") is applied only at plan time.
+	if config.Auth.IsNull() {
+		auth = "none"
+	}
 	if auth != "none" && auth != "header" && auth != "oauth" {
 		return fmt.Errorf("auth must be none, header, or oauth")
 	}

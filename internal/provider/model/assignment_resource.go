@@ -135,6 +135,11 @@ func (r *modelAssignmentResource) Read(ctx context.Context, request resource.Rea
 	}
 	// Hermes deliberately does not return API keys from its config endpoint.
 	// Preserve the sensitive value already held in state instead of erasing it.
+	// The write-only confirmation flag is not stored by Hermes either. An import
+	// leaves it null, which would plan an update (a real model write) to the default.
+	if state.ConfirmExpensiveModel.IsNull() {
+		state.ConfirmExpensiveModel = types.BoolValue(false)
+	}
 	setModelIdentity(&state)
 	response.Diagnostics.Append(response.State.Set(ctx, &state)...)
 }
