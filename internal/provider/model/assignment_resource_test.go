@@ -305,3 +305,28 @@ func terraformBool(value types.Bool) any {
 	}
 	return value.ValueBool()
 }
+
+// An imported assignment has no confirmation flag in state. Leaving it null
+// would plan an update, which writes the model, against the schema default.
+func TestModelAssignmentReadDefaultsConfirmExpensiveModel(t *testing.T) {
+	resource := &modelAssignmentResource{
+		client: fakeModelClient{
+			config: decodeDashboardConfig(t, `{"model":"local-model"}`),
+		},
+	}
+	request := frameworkReadRequest(t, modelAssignmentModel{
+		ID:    types.StringValue("main"),
+		Scope: types.StringValue("main"),
+	})
+	response := frameworkReadResponse(request)
+
+	resource.Read(context.Background(), request, &response)
+	var got modelAssignmentModel
+	response.Diagnostics.Append(response.State.Get(context.Background(), &got)...)
+	if response.Diagnostics.HasError() {
+		t.Fatalf("Read diagnostics: %v", response.Diagnostics)
+	}
+	if got.ConfirmExpensiveModel.IsNull() || got.ConfirmExpensiveModel.ValueBool() {
+		t.Fatalf("confirm_expensive_model = %v, want false", got.ConfirmExpensiveModel)
+	}
+}

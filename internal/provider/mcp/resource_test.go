@@ -455,3 +455,16 @@ func TestValidateToolsRefusals(t *testing.T) {
 		t.Fatalf("an empty include list is valid: %v", err)
 	}
 }
+
+// An omitted auth is null at validation time; Terraform must still accept it.
+func TestValidateConfigAcceptsOmittedAuth(t *testing.T) {
+	err := validateConfig(resourceModel{
+		Profile: types.StringValue("default"),
+		Name:    types.StringValue("docs"),
+		URL:     types.StringValue("https://docs.example.com/mcp"),
+		Auth:    types.StringNull(),
+	})
+	if err != nil {
+		t.Fatalf("omitted auth: %v", err)
+	}
+}
