@@ -16,7 +16,8 @@ func resourceSchema(_ context.Context, _ resource.SchemaRequest) schema.Schema {
 	return schema.Schema{
 		Description: "Manages one profile-scoped Hermes cron job.",
 		MarkdownDescription: "Manages one profile-scoped Hermes cron job. " +
-			"The resource manages agent prompts and scheduler configuration; arbitrary shell scripts are deliberately excluded from this first contract.",
+			"The resource manages agent prompts and scheduler configuration. `script` only names a file that is already on the Hermes host; " +
+			"the resource never uploads a script or accepts a command line.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed: true,
@@ -39,7 +40,7 @@ func resourceSchema(_ context.Context, _ resource.SchemaRequest) schema.Schema {
 				Optional:            true,
 				Computed:            true,
 				Description:         "Prompt sent to the Hermes agent when the job runs.",
-				MarkdownDescription: "Prompt sent to the Hermes agent when the job runs. At least `prompt` or one `skills` entry is required.",
+				MarkdownDescription: "Prompt sent to the Hermes agent when the job runs. Unless `no_agent` is `true`, at least one of `prompt`, `skills` or `script` is required.",
 			},
 			"schedule": schema.StringAttribute{
 				Required:            true,
@@ -77,6 +78,24 @@ func resourceSchema(_ context.Context, _ resource.SchemaRequest) schema.Schema {
 				Computed:            true,
 				Description:         "Optional OpenAI-compatible base URL override for this job.",
 				MarkdownDescription: "Optional OpenAI-compatible base URL override for this job.",
+			},
+			"script": schema.StringAttribute{
+				Optional:            true,
+				Computed:            true,
+				Description:         "File name of a script already present in the profile's scripts directory on the Hermes host; no paths or commands. Its output is added to the prompt, or is the whole job when no_agent is true. Set an empty string to remove it.",
+				MarkdownDescription: "File name of a script already present in the profile's `scripts/` directory on the Hermes host; paths and command lines are refused. Its output is added to the prompt, or is the whole job when `no_agent` is `true`. Hermes runs `.sh` and `.bash` files with bash and anything else with Python. Set `\"\"` to remove it.",
+			},
+			"no_agent": schema.BoolAttribute{
+				Optional:            true,
+				Computed:            true,
+				Description:         "Run only the script, with no model call, and deliver its output. Requires script.",
+				MarkdownDescription: "Run only the script, with no model call, and deliver its output. Requires `script`.",
+			},
+			"reasoning_effort": schema.StringAttribute{
+				Optional:            true,
+				Computed:            true,
+				Description:         "Reasoning effort for this job: none, minimal, low, medium, high, xhigh, max, ultra or persistent. Set an empty string to follow the profile default.",
+				MarkdownDescription: "Reasoning effort for this job: `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`, `ultra` or `persistent`. Set `\"\"` to follow the profile default.",
 			},
 			"context_from": schema.ListAttribute{
 				Optional:            true,

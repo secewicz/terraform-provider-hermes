@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -17,6 +18,12 @@ import (
 
 var cronProfilePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
 var cronJobIDPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
+
+// cronScriptPattern admits a bare file name only: no directory separator, no
+// leading dot or tilde, and no whitespace that Hermes could read as a command.
+var cronScriptPattern = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$`)
+
+var cronReasoningEfforts = []string{"none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra", "persistent"}
 
 type resourceModel struct {
 	ID              types.String `tfsdk:"id"`
@@ -31,6 +38,9 @@ type resourceModel struct {
 	BaseURL         types.String `tfsdk:"base_url"`
 	ContextFrom     types.List   `tfsdk:"context_from"`
 	EnabledToolsets types.List   `tfsdk:"enabled_toolsets"`
+	Script          types.String `tfsdk:"script"`
+	NoAgent         types.Bool   `tfsdk:"no_agent"`
+	ReasoningEffort types.String `tfsdk:"reasoning_effort"`
 	Workdir         types.String `tfsdk:"workdir"`
 	Timezone        types.String `tfsdk:"timezone"`
 	GraceMinutes    types.Int64  `tfsdk:"grace_minutes"`
@@ -44,8 +54,9 @@ type resourceModel struct {
 	LastStatus      types.String `tfsdk:"last_status"`
 }
 
-// Resource manages a profile-scoped Hermes cron job without exposing
-// arbitrary script execution through normal Terraform plans.
+// Resource manages a profile-scoped Hermes cron job. A plan can select a
+// script already on the host by file name, but cannot upload one or pass a
+// command line.
 type Resource struct {
 	client cronClient
 }
@@ -126,7 +137,17 @@ func (r *Resource) Create(ctx context.Context, request resource.CreateRequest, r
 	if response.Diagnostics.HasError() {
 		return
 	}
+	// The create route has no reasoning_effort field and silently drops one,
+	// so the pin is written through the update route.
+	var effortErr error
+	if effort := stringValue(plan.ReasoningEffort); effort != "" {
+		_, effortErr = r.client.UpdateCronJob(ctx, stringValue(plan.Profile), created.ID, map[string]any{"reasoning_effort": effort})
+	}
 	r.readIntoState(ctx, stringValue(plan.Profile), created.ID, &response.State, &response.Diagnostics)
+	if effortErr != nil {
+		response.Diagnostics.AddError("Unable to set reasoning_effort on the new Hermes cron job",
+			"The job was created and recorded in state, but without the reasoning effort: "+effortErr.Error())
+	}
 }
 
 func (r *Resource) Read(ctx context.Context, request resource.ReadRequest, response *resource.ReadResponse) {
@@ -267,14 +288,44 @@ func validateConfig(ctx context.Context, config resourceModel) error {
 	if err != nil {
 		return fmt.Errorf("skills: %w", err)
 	}
-	if strings.TrimSpace(stringValue(config.Prompt)) == "" && len(skills) == 0 {
-		return fmt.Errorf("at least one of prompt or skills is required")
+	if err := validatePayload(config, skills); err != nil {
+		return err
+	}
+	if !config.ReasoningEffort.IsUnknown() {
+		if effort := config.ReasoningEffort.ValueString(); effort != "" && !slices.Contains(cronReasoningEfforts, effort) {
+			return fmt.Errorf("reasoning_effort must be one of %s, or empty", strings.Join(cronReasoningEfforts, ", "))
+		}
 	}
 	if !config.BaseURL.IsNull() && !config.BaseURL.IsUnknown() && stringValue(config.BaseURL) != "" {
 		parsed, err := url.Parse(stringValue(config.BaseURL))
 		if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
 			return fmt.Errorf("base_url must be an absolute http or https URL")
 		}
+	}
+	return nil
+}
+
+// validatePayload checks what the job runs. A value still unknown at plan time
+// is left for Hermes to judge.
+func validatePayload(config resourceModel, skills []string) error {
+	if config.Script.IsUnknown() {
+		return nil
+	}
+	script := config.Script.ValueString()
+	if script != "" && !cronScriptPattern.MatchString(script) {
+		return fmt.Errorf("script must be the file name of a script in the profile's scripts directory, not a path or a command")
+	}
+	if config.NoAgent.IsUnknown() {
+		return nil
+	}
+	if boolValue(config.NoAgent) {
+		if script == "" {
+			return fmt.Errorf("no_agent requires a script")
+		}
+		return nil
+	}
+	if strings.TrimSpace(stringValue(config.Prompt)) == "" && len(skills) == 0 && script == "" {
+		return fmt.Errorf("at least one of prompt, skills or script is required unless no_agent is true")
 	}
 	return nil
 }
@@ -304,6 +355,8 @@ func requestFromModel(ctx context.Context, model resourceModel, diagnostics *dia
 		BaseURL:         stringValue(model.BaseURL),
 		ContextFrom:     contextFrom,
 		EnabledToolsets: toolsets,
+		Script:          stringValue(model.Script),
+		NoAgent:         boolValue(model.NoAgent),
 		Workdir:         stringValue(model.Workdir),
 		Timezone:        stringValue(model.Timezone),
 		GraceMinutes:    int64Pointer(model.GraceMinutes),
@@ -334,6 +387,15 @@ func buildUpdates(ctx context.Context, plan, state resourceModel) (map[string]an
 	}
 	if stringChanged(plan.BaseURL, state.BaseURL) {
 		updates["base_url"] = nullableString(plan.BaseURL)
+	}
+	if stringChanged(plan.Script, state.Script) {
+		updates["script"] = nullableString(plan.Script)
+	}
+	if !plan.NoAgent.IsNull() && !plan.NoAgent.IsUnknown() && !plan.NoAgent.Equal(state.NoAgent) {
+		updates["no_agent"] = plan.NoAgent.ValueBool()
+	}
+	if stringChanged(plan.ReasoningEffort, state.ReasoningEffort) {
+		updates["reasoning_effort"] = nullableString(plan.ReasoningEffort)
 	}
 	if stringChanged(plan.Workdir, state.Workdir) {
 		updates["workdir"] = nullableString(plan.Workdir)
@@ -383,6 +445,9 @@ func setRemoteState(ctx context.Context, state *resourceModel, profile string, j
 	state.Model = stringPointerValue(job.Model)
 	state.ModelProvider = stringPointerValue(job.Provider)
 	state.BaseURL = stringPointerValue(job.BaseURL)
+	state.Script = clearableString(job.Script, state.Script)
+	state.NoAgent = types.BoolValue(job.NoAgent)
+	state.ReasoningEffort = clearableString(job.ReasoningEffort, state.ReasoningEffort)
 	state.Workdir = stringPointerValue(job.Workdir)
 	state.Timezone = stringPointerValue(job.Timezone)
 	state.GraceMinutes = types.Int64PointerValue(job.GraceMinutes)
@@ -494,6 +559,15 @@ func stringPointerValue(value *string) types.String {
 		return types.StringNull()
 	}
 	return types.StringValue(*value)
+}
+
+// clearableString keeps a configured "" when Hermes reports the field unset,
+// so that clearing it does not read back as a different value.
+func clearableString(remote *string, current types.String) types.String {
+	if remote == nil && !current.IsUnknown() && !current.IsNull() && current.ValueString() == "" {
+		return current
+	}
+	return stringPointerValue(remote)
 }
 
 func boolValue(value types.Bool) bool {

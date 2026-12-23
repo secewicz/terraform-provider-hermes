@@ -4,6 +4,9 @@ All notable changes to this provider are documented here.
 
 ## [Unreleased]
 
+- Add `script`, `no_agent` and `reasoning_effort` to `hermes_cron_job`. `script`
+  is the file name of a script already on the Hermes host. A job now needs a
+  `prompt`, a `skills` entry or a `script`.
 - Add the authenticated Hermes dashboard client with session handling,
   bounded responses, and redacted errors.
 - Add `hermes_model_assignment`, `hermes_custom_provider`, `hermes_profile`,
