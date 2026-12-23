@@ -24,7 +24,7 @@ binary GPG signature for the SHA256SUMS file.
 
 ## First supported release
 
-Use `v0.1.0` only after the dedicated Hermes acceptance profile has passed. The tag must be a valid semantic
+The first release is `v1.0.0` (nothing was published before it). Tag it only after the dedicated Hermes acceptance profile has passed. The tag must be a valid semantic
 version and must not collide with a branch name.
 
 The GitHub release must contain:
