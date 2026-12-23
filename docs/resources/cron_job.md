@@ -2,14 +2,14 @@
 page_title: "hermes_cron_job Resource - hermes"
 subcategory: "Routines"
 description: |-
-  Manages one profile-scoped Hermes cron job. The resource manages agent prompts and scheduler configuration; arbitrary shell scripts are deliberately excluded from this first contract.
+  Manages one profile-scoped Hermes cron job. The resource manages agent prompts and scheduler configuration. script only names a file that is already on the Hermes host; the resource never uploads a script or accepts a command line.
 ---
 
 # `hermes_cron_job` Resource
 
 Hermes 1.0 shows cron jobs as Routines. The API and this resource keep the name `cron job`.
 
-Manages one profile-scoped Hermes cron job. The resource manages agent prompts and scheduler configuration; arbitrary shell scripts are deliberately excluded from this first contract.
+Manages one profile-scoped Hermes cron job. The resource manages agent prompts and scheduler configuration. `script` only names a file that is already on the Hermes host; the resource never uploads a script or accepts a command line.
 
 ## Example Usage
 
@@ -21,6 +21,16 @@ resource "hermes_cron_job" "task_check" {
   schedule = "every 1h"
   deliver  = "local"
   timezone = "Europe/Warsaw"
+}
+
+# A job that runs a script already on the host, with no model call.
+resource "hermes_cron_job" "health_sweep" {
+  profile  = "default"
+  name     = "health-sweep"
+  script   = "health-sweep.py"
+  no_agent = true
+  schedule = "*/15 * * * *"
+  deliver  = "local"
 }
 ```
 
@@ -43,8 +53,11 @@ resource "hermes_cron_job" "task_check" {
 - `model` (String) Optional model override for this job.
 - `model_provider` (String) Optional model-provider override for this job. The API field is `provider`.
 - `name` (String) Optional human-readable job name. Hermes derives one from the prompt when omitted.
+- `no_agent` (Boolean) Run only the script, with no model call, and deliver its output. Requires `script`.
 - `paused` (Boolean) Whether the scheduler should keep this job paused. Pausing preserves the durable job definition.
-- `prompt` (String) Prompt sent to the Hermes agent when the job runs. At least `prompt` or one `skills` entry is required.
+- `prompt` (String) Prompt sent to the Hermes agent when the job runs. Unless `no_agent` is `true`, at least one of `prompt`, `skills` or `script` is required.
+- `reasoning_effort` (String) Reasoning effort for this job: `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`, `ultra` or `persistent`. Set `""` to follow the profile default.
+- `script` (String) File name of a script already present in the profile's `scripts/` directory on the Hermes host; paths and command lines are refused. Its output is added to the prompt, or is the whole job when `no_agent` is `true`. Hermes runs `.sh` and `.bash` files with bash and anything else with Python. Set `""` to remove it.
 - `skills` (List of String) Optional Hermes skills to invoke for the job.
 - `timezone` (String) IANA timezone the schedule is evaluated in, for example `Europe/Warsaw`. Omit to inherit the profile timezone. Requires Hermes 1.0.
 - `workdir` (String) Optional working directory for the job.

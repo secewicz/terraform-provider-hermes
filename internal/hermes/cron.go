@@ -29,6 +29,7 @@ type CronJob struct {
 	EnabledToolsets []string        `json:"enabled_toolsets"`
 	Workdir         *string         `json:"workdir"`
 	NoAgent         bool            `json:"no_agent"`
+	ReasoningEffort *string         `json:"reasoning_effort"`
 	Timezone        *string         `json:"timezone"`
 	GraceMinutes    *int64          `json:"grace_minutes"`
 	CatchUp         *bool           `json:"catch_up"`

@@ -28,6 +28,7 @@ func TestSchemaContract(t *testing.T) {
 		"base_url", "context_from", "enabled_toolsets", "workdir", "paused", "enabled", "state",
 		"timezone", "grace_minutes", "catch_up", "wrap_response",
 		"next_run_at", "last_run_at", "last_status",
+		"script", "no_agent", "reasoning_effort",
 	} {
 		if _, ok := response.Schema.Attributes[name]; !ok {
 			t.Fatalf("schema is missing %q", name)
@@ -257,6 +258,9 @@ func cronTerraformValue(t *testing.T, model resourceModel) map[string]tftypes.Va
 		"context_from":     terraformList(t, model.ContextFrom),
 		"enabled_toolsets": terraformList(t, model.EnabledToolsets),
 		"workdir":          tftypes.NewValue(tftypes.String, terraformString(model.Workdir)),
+		"script":           tftypes.NewValue(tftypes.String, terraformString(model.Script)),
+		"no_agent":         tftypes.NewValue(tftypes.Bool, terraformBool(model.NoAgent)),
+		"reasoning_effort": tftypes.NewValue(tftypes.String, terraformString(model.ReasoningEffort)),
 		"timezone":         tftypes.NewValue(tftypes.String, terraformString(model.Timezone)),
 		"grace_minutes":    tftypes.NewValue(tftypes.Number, terraformInt64(model.GraceMinutes)),
 		"catch_up":         tftypes.NewValue(tftypes.Bool, terraformBool(model.CatchUp)),
