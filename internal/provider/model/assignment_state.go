@@ -50,8 +50,13 @@ func validateModel(model *modelAssignmentModel) error {
 }
 
 func assignmentFromModel(model modelAssignmentModel) hermes.ModelAssignment {
+	// Hermes rejects an empty scope with HTTP 400; an assignment without one is a main-model assignment.
+	scope := optionalString(model.Scope)
+	if scope == "" {
+		scope = "main"
+	}
 	return hermes.ModelAssignment{
-		Scope:                 optionalString(model.Scope),
+		Scope:                 scope,
 		Provider:              optionalString(model.ModelProvider),
 		Model:                 optionalString(model.Model),
 		Task:                  optionalString(model.Task),
