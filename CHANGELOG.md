@@ -47,3 +47,6 @@ All notable changes to this provider are documented here.
   inconsistent result and every later plan showed the same change. The configured
   prompt is now kept when it differs from the stored one only by surrounding
   whitespace.
+- Fix the import of `hermes_custom_skill`: the category is now read back from
+  Hermes, so an imported skill plans no change instead of a replacement. An unset
+  `category` takes the value Hermes reports.

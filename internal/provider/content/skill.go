@@ -52,9 +52,14 @@ func (r *SkillResource) Schema(_ context.Context, _ resource.SchemaRequest, resp
 				Description:   "Skill name (lowercase, hyphens).",
 			},
 			"category": schema.StringAttribute{
-				Optional:      true,
-				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
-				Description:   "Category directory used only when the skill is created.",
+				Optional: true,
+				Computed: true,
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+					stringplanmodifier.RequiresReplace(),
+				},
+				Description: "Category directory used when the skill is created. When it is not set, the category " +
+					"Hermes reports for the skill is recorded, so an imported skill plans no change.",
 			},
 			"content": schema.StringAttribute{Required: true, Description: "Full SKILL.md text including YAML frontmatter."},
 		},
@@ -95,6 +100,7 @@ func (r *SkillResource) Create(ctx context.Context, req resource.CreateRequest, 
 		return
 	}
 	plan.ID = types.StringValue(skillID(p, n))
+	plan.Category = r.knownCategory(ctx, p, n, plan.Category)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
@@ -116,6 +122,11 @@ func (r *SkillResource) Read(ctx context.Context, req resource.ReadRequest, resp
 	state.Content = types.StringValue(text)
 	// Refresh repairs an id lost by an earlier failed apply.
 	state.ID = types.StringValue(skillID(state.Profile.ValueString(), state.Name.ValueString()))
+	// The category is only recorded when state has none (an import, or state written before the
+	// attribute was read back). A recorded value is left alone: the skill is never moved after creation.
+	if state.Category.IsNull() || state.Category.IsUnknown() {
+		state.Category = r.knownCategory(ctx, state.Profile.ValueString(), state.Name.ValueString(), state.Category)
+	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
@@ -132,7 +143,28 @@ func (r *SkillResource) Update(ctx context.Context, req resource.UpdateRequest, 
 	}
 	// The id is Computed; without this the state keeps an unknown value and Terraform rejects the apply.
 	plan.ID = types.StringValue(skillID(p, n))
+	plan.Category = r.knownCategory(ctx, p, n, plan.Category)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+}
+
+// knownCategory returns the configured category, or the one Hermes lists for the
+// skill when none was configured. Hermes lists a skill without a category as "" and
+// a skill it does not list (disabled, for instance) not at all; both stay null. A
+// failed lookup also stays null, because the category is not worth failing a refresh.
+func (r *SkillResource) knownCategory(ctx context.Context, profile, name string, current types.String) types.String {
+	if !current.IsNull() && !current.IsUnknown() {
+		return current
+	}
+	skills, err := r.client.ListSkills(ctx, profile)
+	if err != nil {
+		return types.StringNull()
+	}
+	for _, skill := range skills {
+		if skill.Name == name && strings.TrimSpace(skill.Category) != "" {
+			return types.StringValue(skill.Category)
+		}
+	}
+	return types.StringNull()
 }
 
 func (r *SkillResource) Delete(_ context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {

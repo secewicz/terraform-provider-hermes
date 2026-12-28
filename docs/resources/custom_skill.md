@@ -45,7 +45,7 @@ resource removes it from state only and leaves a warning. Import with
 
 ### Optional
 
-- `category` (String) Category directory used only when the skill is created.
+- `category` (String) Category directory used when the skill is created. When it is not set, the category Hermes reports for the skill is recorded, so an imported skill plans no change.
 
 ### Read-Only
 
