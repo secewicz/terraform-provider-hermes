@@ -50,3 +50,7 @@ All notable changes to this provider are documented here.
 - Fix the import of `hermes_custom_skill`: the category is now read back from
   Hermes, so an imported skill plans no change instead of a replacement. An unset
   `category` takes the value Hermes reports.
+- Fix `hermes_model_assignment` when `scope` is not set. The request now sends
+  `main`, which Hermes 1.1 requires (an empty scope was refused with HTTP 400),
+  and `scope` is optional and computed, so recording `main` is no longer an
+  inconsistent result after apply.

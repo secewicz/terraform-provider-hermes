@@ -21,6 +21,8 @@ func modelAssignmentSchema(_ context.Context, _ resource.SchemaRequest) schema.S
 			},
 			"scope": schema.StringAttribute{
 				Optional:            true,
+				Computed:            true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 				Description:         "Assignment scope: main (default) or auxiliary.",
 				MarkdownDescription: "Assignment scope: `main` (default) or `auxiliary`.",
 			},
