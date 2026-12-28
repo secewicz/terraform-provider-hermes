@@ -416,11 +416,15 @@ type fakeHermes struct {
 	skills map[string]string
 	files  map[string]string
 	calls  []string
+	// categories is the category Hermes lists for a skill, keyed like skills.
+	categories map[string]string
+	// failList makes the skill inventory route answer with a server error.
+	failList bool
 }
 
 func newFakeHermes(t *testing.T) (*fakeHermes, *hermes.Client) {
 	t.Helper()
-	fake := &fakeHermes{souls: map[string]string{}, skills: map[string]string{}, files: map[string]string{}}
+	fake := &fakeHermes{souls: map[string]string{}, skills: map[string]string{}, files: map[string]string{}, categories: map[string]string{}}
 	server := httptest.NewServer(http.HandlerFunc(fake.serve))
 	t.Cleanup(server.Close)
 	client, err := hermes.NewClient(server.URL, "terraform", "not-a-real-password")
@@ -462,6 +466,12 @@ func (f *fakeHermes) setSkill(key, value string) {
 	f.skills[key] = value
 }
 
+func (f *fakeHermes) setSkillCategory(key, category string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.categories[key] = category
+}
+
 func (f *fakeHermes) dropSkill(key string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -498,11 +508,12 @@ func (f *fakeHermes) serve(w http.ResponseWriter, r *http.Request) {
 	f.calls = append(f.calls, r.Method+" "+r.URL.Path)
 
 	var body struct {
-		Name    string `json:"name"`
-		Content string `json:"content"`
-		Profile string `json:"profile"`
-		Path    string `json:"path"`
-		DataURL string `json:"data_url"`
+		Name     string `json:"name"`
+		Category string `json:"category"`
+		Content  string `json:"content"`
+		Profile  string `json:"profile"`
+		Path     string `json:"path"`
+		DataURL  string `json:"data_url"`
 	}
 	if r.Method != http.MethodGet {
 		_ = json.NewDecoder(r.Body).Decode(&body)
@@ -543,7 +554,20 @@ func (f *fakeHermes) serve(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		f.skills[key] = body.Content
+		f.categories[key] = body.Category
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+	case r.URL.Path == "/api/skills" && r.Method == http.MethodGet:
+		if f.failList {
+			writeJSON(w, http.StatusInternalServerError, map[string]any{"detail": "boom"})
+			return
+		}
+		listed := []map[string]any{}
+		for key := range f.skills {
+			if profile, name, _ := strings.Cut(key, "/"); profile == query.Get("profile") {
+				listed = append(listed, map[string]any{"name": name, "category": f.categories[key], "enabled": true})
+			}
+		}
+		writeJSON(w, http.StatusOK, listed)
 	case r.URL.Path == "/api/files/upload" && r.Method == http.MethodPost:
 		_, encoded, _ := strings.Cut(body.DataURL, ",")
 		raw, err := base64.StdEncoding.DecodeString(encoded)
@@ -576,4 +600,81 @@ func writeJSON(w http.ResponseWriter, status int, value any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(value)
+}
+
+func TestCustomSkillCategoryIsRecordedWhenNotConfigured(t *testing.T) {
+	fake, client := newFakeHermes(t)
+	fake.setSkill("assistant/release-notes", "written by hand")
+	fake.setSkillCategory("assistant/release-notes", "writing")
+	instance := &SkillResource{client: client}
+
+	// category is Optional and Computed, so an unset category reaches Create as unknown.
+	state, diagnostics := createResource(t, instance, map[string]tftypes.Value{"id": unknown(), "profile": text("assistant"), "name": text("release-notes"), "category": unknown(), "content": text("managed")})
+	if diagnostics.HasError() || attribute(t, state, "category") != "writing" {
+		t.Fatalf("category after adopting = %q, diagnostics = %v", attribute(t, state, "category"), diagnostics)
+	}
+
+	state, diagnostics = updateResource(t, instance, state, map[string]tftypes.Value{"id": text("assistant/release-notes"), "profile": text("assistant"), "name": text("release-notes"), "category": unknown(), "content": text("changed")})
+	if diagnostics.HasError() || attribute(t, state, "category") != "writing" {
+		t.Fatalf("category after update = %q, diagnostics = %v", attribute(t, state, "category"), diagnostics)
+	}
+}
+
+func TestCustomSkillWithoutCategoryStaysNull(t *testing.T) {
+	fake, client := newFakeHermes(t)
+	instance := &SkillResource{client: client}
+
+	state, diagnostics := createResource(t, instance, map[string]tftypes.Value{"id": unknown(), "profile": text("assistant"), "name": text("flat"), "category": unknown(), "content": text("body")})
+	if diagnostics.HasError() {
+		t.Fatalf("Create diagnostics: %v", diagnostics)
+	}
+	if got := attribute(t, state, "category"); got != "" {
+		t.Fatalf("category = %q, want null for a skill Hermes lists without one", got)
+	}
+	var value types.String
+	if state.GetAttribute(context.Background(), fwpath.Root("category"), &value); !value.IsNull() {
+		t.Fatalf("category is %s, want null", value)
+	}
+
+	// A failing skill inventory must not fail a refresh; the category just stays null.
+	fake.mu.Lock()
+	fake.failList = true
+	fake.mu.Unlock()
+	if _, _, diagnostics = readResource(instance, state); diagnostics.HasError() {
+		t.Fatalf("Read with a failing inventory: %v", diagnostics)
+	}
+}
+
+func TestCustomSkillImportReadsCategory(t *testing.T) {
+	fake, client := newFakeHermes(t)
+	fake.setSkill("assistant/release-notes", "body")
+	fake.setSkillCategory("assistant/release-notes", "writing")
+	instance := &SkillResource{client: client}
+
+	imported, diagnostics := importResource(t, instance, "assistant/release-notes")
+	if diagnostics.HasError() {
+		t.Fatalf("import diagnostics: %v", diagnostics)
+	}
+	state, removed, diagnostics := readResource(instance, imported)
+	if diagnostics.HasError() || removed {
+		t.Fatalf("Read after import: removed = %v, diagnostics = %v", removed, diagnostics)
+	}
+	if attribute(t, state, "category") != "writing" || attribute(t, state, "content") != "body" {
+		t.Fatalf("imported category = %q, content = %q", attribute(t, state, "category"), attribute(t, state, "content"))
+	}
+}
+
+func TestCustomSkillReadKeepsRecordedCategory(t *testing.T) {
+	fake, client := newFakeHermes(t)
+	instance := &SkillResource{client: client}
+	state, diagnostics := createResource(t, instance, map[string]tftypes.Value{"id": unknown(), "profile": text("assistant"), "name": text("release-notes"), "category": text("writing"), "content": text("body")})
+	if diagnostics.HasError() {
+		t.Fatalf("Create diagnostics: %v", diagnostics)
+	}
+	// The skill is never moved after creation, so a different category on the server is not drift.
+	fake.setSkillCategory("assistant/release-notes", "elsewhere")
+	state, _, diagnostics = readResource(instance, state)
+	if diagnostics.HasError() || attribute(t, state, "category") != "writing" {
+		t.Fatalf("category after Read = %q, diagnostics = %v", attribute(t, state, "category"), diagnostics)
+	}
 }

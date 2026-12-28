@@ -42,3 +42,11 @@ All notable changes to this provider are documented here.
 - Add `data_dir` to the provider (`HERMES_DATA_DIR`) so `hermes_team_file` and
   `hermes_skill_file` work on installs not under `/opt/data`; add import to both;
   add `script` and `deliver_chat_id` to `hermes_webhook`.
+- Fix `hermes_cron_job` for a prompt with leading or trailing whitespace, such as a
+  YAML block scalar. Hermes stores the trimmed text, so the apply failed with an
+  inconsistent result and every later plan showed the same change. The configured
+  prompt is now kept when it differs from the stored one only by surrounding
+  whitespace.
+- Fix the import of `hermes_custom_skill`: the category is now read back from
+  Hermes, so an imported skill plans no change instead of a replacement. An unset
+  `category` takes the value Hermes reports.

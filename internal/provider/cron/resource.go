@@ -439,7 +439,7 @@ func setRemoteState(ctx context.Context, state *resourceModel, profile string, j
 	state.ID = types.StringValue(profile + ":" + job.ID)
 	state.Profile = types.StringValue(profile)
 	state.Name = types.StringValue(job.Name)
-	state.Prompt = types.StringValue(job.Prompt)
+	state.Prompt = promptValue(job.Prompt, state.Prompt)
 	state.Schedule = types.StringValue(job.ScheduleText())
 	state.Deliver = types.StringValue(job.DeliverText())
 	state.Model = stringPointerValue(job.Model)
@@ -559,6 +559,18 @@ func stringPointerValue(value *string) types.String {
 		return types.StringNull()
 	}
 	return types.StringValue(*value)
+}
+
+// promptValue keeps the configured prompt when Hermes reports the same text
+// without its surrounding whitespace. Hermes stores a trimmed prompt, so a
+// value that ends in a newline (a YAML block scalar, for example) would
+// otherwise read back as a different string: the apply fails with an
+// inconsistent result and every later plan shows the same difference.
+func promptValue(remote string, current types.String) types.String {
+	if !current.IsUnknown() && !current.IsNull() && strings.TrimSpace(current.ValueString()) == strings.TrimSpace(remote) {
+		return current
+	}
+	return types.StringValue(remote)
 }
 
 // clearableString keeps a configured "" when Hermes reports the field unset,
